@@ -167,20 +167,40 @@ window.addEventListener('resize', () => {
 });
 
 
+// Parte de la marca en las pantallas de entrada (en el móvil queda como cabecera).
+function marcaLogin() {
+  const cfg = state.config || {};
+  const nombre = cfg.nombre_taller || 'Sergio Moto Sport';
+  return `<section class="login-marca" aria-hidden="true">
+      <div class="quien"><img src="./logo.png" alt=""><div><b>${esc(nombre)}</b><span>Gestión del taller</span></div></div>
+      <h2>Todo el taller, de la cita a la factura.</h2>
+      <p>Agenda, reparaciones, almacén y facturación en un solo sitio, en el ordenador, la tablet o el móvil.</p>
+      <ul><li>${I.agenda}Agenda del día</li><li>${I.almacen}Stock de piezas</li><li>${I.candado}Acceso seguro</li></ul>
+    </section>`;
+}
+
 function renderLogin(msg = '') {
   app.innerHTML = `
-  <div class="login">
+  <div class="login">${marcaLogin()}<div class="login-caja">
     <form autocomplete="on" novalidate>
       <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
+      <span class="candado" aria-hidden="true">${I.candado}</span>
       <h1>Acceso del personal</h1>
       <p class="muted small">Solo para el equipo del taller</p>
       <div class="field"><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60"></div>
-      <div class="field"><label for="p">Contraseña</label><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="128"></div>
+      <div class="field"><label for="p">Contraseña</label><div class="clave"><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="128"><button type="button" class="ver" data-ver aria-label="Mostrar contraseña" aria-pressed="false">${I.ojo}</button></div></div>
       <div class="err" role="alert">${esc(msg)}</div>
       <button class="btn pri" type="submit">Entrar</button>
       <button type="button" class="linkbtn" data-olvido>He olvidado mi contraseña</button>
     </form>
-  </div>`;
+  </div></div>`;
+  const ver = app.querySelector('[data-ver]');
+  ver.addEventListener('click', () => {
+    const p = app.querySelector('#p'); const mostrar = p.type === 'password';
+    p.type = mostrar ? 'text' : 'password';
+    ver.setAttribute('aria-pressed', String(mostrar)); ver.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    p.focus();
+  });
   app.querySelector('[data-olvido]').addEventListener('click', () => renderOlvido(app.querySelector('#u').value.trim()));
   const f = app.querySelector('form');
   f.addEventListener('submit', async (e) => {
@@ -264,7 +284,7 @@ function vigilarSesion() {
 // ---------- He olvidado mi contraseña ----------
 function renderOlvido(usuario = '') {
   app.innerHTML = `
-  <div class="login">
+  <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
       <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
       <h1>Recuperar la contraseña</h1>
@@ -274,7 +294,7 @@ function renderOlvido(usuario = '') {
       <button class="btn pri" type="submit">Enviar enlace</button>
       <button type="button" class="linkbtn" data-volver>Volver a entrar</button>
     </form>
-  </div>`;
+  </div></div>`;
   const f = app.querySelector('form');
   f.querySelector('[data-volver]').addEventListener('click', () => renderLogin());
   f.addEventListener('submit', async (e) => {
@@ -299,7 +319,7 @@ function renderOlvido(usuario = '') {
 function renderNuevaClave(tokenHash) {
   const limpiarUrl = () => history.replaceState(null, '', location.pathname);
   app.innerHTML = `
-  <div class="login">
+  <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
       <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
       <h1>Nueva contraseña</h1>
@@ -310,7 +330,7 @@ function renderNuevaClave(tokenHash) {
       <button class="btn pri" type="submit">Guardar y entrar</button>
       <button type="button" class="linkbtn" data-volver>Volver a entrar</button>
     </form>
-  </div>`;
+  </div></div>`;
   const f = app.querySelector('form');
   f.querySelector('[data-volver]').addEventListener('click', () => { limpiarUrl(); renderLogin(); });
   f.addEventListener('submit', async (e) => {
