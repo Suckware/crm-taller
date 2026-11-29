@@ -109,7 +109,7 @@ export async function render(el, params) {
       <p class="muted" style="margin:0">Los colores solo se cambian aquí y se aplican a todo el equipo.</p>
       <div class="swatches">${TEMAS.map(([n, a, s]) => `<button type="button" class="swatch ${a === acc && s === side ? 'on' : ''}" style="background:linear-gradient(135deg, ${a} 50%, ${s} 50%)" data-t="${attr(n)}" aria-label="${attr(n)}" title="${attr(n)}"></button>`).join('')}</div>
       <div class="form"><div class="field"><label for="ca">Color principal</label><input id="ca" type="color" value="${attr(acc)}" style="padding:4px"></div>
-      <div class="field"><label for="cs">Menú lateral</label><input id="cs" type="color" value="${attr(side)}" style="padding:4px"></div></div>
+      <div class="field"><label for="cs">Color oscuro (tarjeta del día y entrada)</label><input id="cs" type="color" value="${attr(side)}" style="padding:4px"></div></div>
       <div style="display:flex;gap:12px;align-items:center"><img src="./logo.png" alt="Logo actual" style="width:64px;height:64px;border-radius:50%"><span class="muted small">Logo del taller (Sergio Moto Sport)</span></div>
       <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>`;
     const prev = () => aplicarTema({ color_acento: acc, color_lateral: side });
