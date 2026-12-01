@@ -41,8 +41,8 @@ export async function render(el, params) {
     <div class="field"><label for="r-firmante">Nombre de quien firma</label><input id="r-firmante" class="inp" maxlength="120" data-firmante></div>
     <div class="lbl">Firma (con el dedo o el ratón)</div>
     <canvas class="sig" data-sig aria-label="Zona de firma"></canvas>
-    <div class="actions"><button type="button" class="btn sm" data-limpiar>Borrar firma</button></div>
-    <div class="actions" style="justify-content:flex-end">
+    <div class="firma-pie"><span>Firme dentro del recuadro</span><button type="button" class="btn sm" data-limpiar>Borrar firma</button></div>
+    <div class="actions firma-acc">
       <button type="button" class="btn" data-sinfirma>Guardar sin firma</button>
       <button type="button" class="btn pri" data-guardar>Firmar y abrir orden de reparación</button>
     </div>
@@ -59,13 +59,13 @@ export async function render(el, params) {
   async function guardar(conFirma, btn) {
     btn.disabled = true;
     try {
-      if (!st.cliente) throw new Error('Elige el cliente');
+      if (!st.cliente) throw falta('Elige el cliente', el.querySelector('[data-cli] input, [data-cli]'));
       const o = formData(el.querySelector('[data-f]'));
-      if (!o.motivo) throw new Error('Escribe el motivo de la visita');
+      if (!o.motivo) throw falta('Escribe el motivo de la visita', el.querySelector('[name="motivo"]'));
       const acepta = el.querySelector('[data-acepta]').checked;
       if (conFirma) {
-        if (!acepta) throw new Error('El cliente debe aceptar las condiciones');
-        if (pad.empty()) throw new Error('Falta la firma del cliente');
+        if (!acepta) throw falta('El cliente debe aceptar las condiciones', el.querySelector('[data-acepta]'));
+        if (pad.empty()) throw falta('Falta la firma del cliente', el.querySelector('[data-sig]'));
       }
       const rep = {
         cliente_id: st.cliente.id, moto_id: st.moto?.id || null, cita_id: cita?.id || null,
@@ -82,8 +82,17 @@ export async function render(el, params) {
       if (cita) await sb.from('citas').update({ estado: 'en_taller' }).eq('id', cita.id);
       toast(`Orden ${r.numero} creada`);
       location.hash = `#/reparacion/${r.id}`;
-    } catch (e) { fail(e); btn.disabled = false; }
+    } catch (e) {
+      btn.disabled = false;
+      if (e.campo) { // dato que falta en el formulario: aviso claro y llevar al campo
+        toast(e.message, true);
+        e.campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        e.campo.classList.add('falta'); setTimeout(() => e.campo.classList.remove('falta'), 2500);
+        if (e.campo.focus && e.campo.tagName !== 'CANVAS') e.campo.focus({ preventScroll: true });
+      } else fail(e);
+    }
   }
+  function falta(msg, campo) { const e = new Error(msg); e.campo = campo; return e; }
   el.querySelector('[data-guardar]').addEventListener('click', (e) => guardar(true, e.currentTarget));
   el.querySelector('[data-sinfirma]').addEventListener('click', (e) => guardar(false, e.currentTarget));
 }
