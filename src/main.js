@@ -120,6 +120,10 @@ function avisoLicencia() {
   return '';
 }
 
+async function soltarSesion() {
+  try { await sb.rpc('liberar_sesion'); } catch { /* sin conexión: caducará sola */ }
+}
+
 async function salir() {
   await avisarCierre(); pararLatido(); // el equipo del taller se cierra bien: nadie verá el aviso amarillo
   try { await sb.rpc('liberar_sesion'); } catch { /* sin conexión: caducará sola */ } // el usuario queda libre para otro dispositivo al momento
@@ -203,8 +207,17 @@ function renderLogin(msg = '') {
   });
   app.querySelector('[data-olvido]').addEventListener('click', () => renderOlvido(app.querySelector('#u').value.trim()));
   const f = app.querySelector('form');
+  // Un solo intento a la vez: en el iPhone, el botón "Ir" del teclado y el toque en
+  // "Entrar" pueden mandar el formulario dos veces seguidas. Cada envío abriría una
+  // sesión distinta y la primera se quedaría reservada, bloqueando al propio usuario.
+  let entrando = false;
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (entrando) return;
+    entrando = true;
+    try { await entrar(); } finally { entrando = false; }
+  });
+  async function entrar() {
     const btn = f.querySelector('button'); const err = f.querySelector('.err');
     const u = f.usuario.value.trim().toLowerCase();
     const p = f.password.value;
@@ -229,7 +242,7 @@ function renderLogin(msg = '') {
       return;
     }
     await arrancar(data.session);
-  });
+  }
   f.usuario.focus();
 }
 
@@ -371,12 +384,20 @@ async function arrancar(session) {
   state.user = session.user;
   const { data: perfil } = await sb.from('perfiles').select('*').eq('id', session.user.id).maybeSingle();
   if (!perfil || !perfil.activo) {
+    await soltarSesion();
     await sb.auth.signOut();
     renderLogin('Este usuario no tiene acceso al taller.');
     return;
   }
   state.perfil = perfil;
-  try { await cargarComunes(); } catch (e) { renderLogin('No se ha podido conectar. Inténtalo de nuevo.'); return; }
+  try { await cargarComunes(); } catch (e) {
+    // Si no se llega a entrar, se libera la sesión reservada: así no bloquea el siguiente intento
+    state.perfil = null;
+    await soltarSesion();
+    await sb.auth.signOut({ scope: 'local' });
+    renderLogin('No se ha podido conectar. Inténtalo de nuevo.');
+    return;
+  }
   route();
   vigilarSesion();
   iniciarLatido(); // solo hace algo si este ordenador es el equipo del taller
