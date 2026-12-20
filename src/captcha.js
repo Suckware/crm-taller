@@ -7,7 +7,7 @@
 //
 // La clave de sitio es pública por diseño. Mientras esté vacía, el antibots está
 // apagado y la entrada funciona como antes.
-export const TURNSTILE_SITEKEY = '1x00000000000000000000AA';
+export const TURNSTILE_SITEKEY = '0x4AAAAAAG5QDzLUT6LU_qhb';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let cargando = null;
