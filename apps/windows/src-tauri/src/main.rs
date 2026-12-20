@@ -5,6 +5,17 @@
 
 const URL_APP: &str = "https://suckware.github.io/crm-taller/";
 
+// Solo estos tipos de enlace se mandan al equipo (navegador, correo, teléfono,
+// WhatsApp). Cualquier otro (archivos del equipo, programas, protocolos raros)
+// se ignora: así un enlace colado en una ficha no puede abrir nada peligroso.
+const ESQUEMAS_EXTERNOS: [&str; 6] = ["https", "http", "mailto", "tel", "sms", "whatsapp"];
+
+fn abrir_fuera(destino: &tauri::Url) {
+    if ESQUEMAS_EXTERNOS.contains(&destino.scheme()) {
+        let _ = tauri_plugin_opener::open_url(destino.as_str(), None::<&str>);
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -23,13 +34,13 @@ fn main() {
                 .on_navigation(|destino| {
                     let propio = destino.as_str().starts_with(URL_APP);
                     if !propio {
-                        let _ = tauri_plugin_opener::open_url(destino.as_str(), None::<&str>);
+                        abrir_fuera(destino);
                     }
                     propio
                 })
                 // Los enlaces que abren otra ventana (target="_blank") también.
                 .on_new_window(|destino, _| {
-                    let _ = tauri_plugin_opener::open_url(destino.as_str(), None::<&str>);
+                    abrir_fuera(&destino);
                     tauri::webview::NewWindowResponse::Deny
                 })
                 .build()?;

@@ -2,6 +2,7 @@ import { sb, state, esc, attr, ok, modal, toast, fail, formData, field, area, op
 import { ibanValido, bicValido, idAcreedor } from '../sepa.js';
 import { CONDICIONES_DEF } from './recepcion.js';
 import * as importar from './importar.js';
+import { OPCIONES_INACTIVIDAD, textoMinutos, minutosValidos } from '../inactividad.js';
 import { equipoLocal, marcarEquipoLocal, iniciarLatido, pararLatido, avisarCierre, estadoSync } from '../sync.js';
 
 const TEMAS = [
@@ -347,8 +348,8 @@ export async function render(el, params) {
     T.innerHTML = `<section class="card"><h2>Usuarios del taller</h2>
       <p class="muted small" style="margin:0">Cada usuario solo puede estar abierto en un dispositivo a la vez. Si un equipo se queda con la sesión abierta, puedes cerrarla aquí (o se libera sola tras 10 minutos sin uso).</p>
       <p class="muted small" style="margin:0">Cada persona entra con su usuario y contraseña. Lo que ve cada uno lo decide su rol (pestaña <a href="#/config?t=roles">Roles y ventanas</a>). En "Dispositivos" eliges desde qué equipos puede entrar: si le quitas uno mientras está conectado desde él, se queda fuera al momento.</p>
-      <div class="tablewrap"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Dispositivos</th><th class="right">€/hora</th><th>Color</th><th>Estado</th><th>Conectado</th><th></th></tr></thead>
-      <tbody>${P.map((p) => `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.usuario)}</td><td>${correos[p.id] ? esc(correos[p.id]) : '<span class="muted small">Sin correo</span>'}</td><td>${esc(nombreRol(p.rol))}</td><td>${dispTxt(p)}</td><td class="right num">${money(p.precio_hora)}</td><td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${attr(hex(p.color, '#1F3A6E'))}"></span></td><td>${p.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip bad">Sin acceso</span>'}</td><td>${conectado(p)}</td><td class="right"><button type="button" class="btn sm" data-e="${p.id}">Editar</button></td></tr>`).join('')}</tbody></table></div></section>`;
+      <div class="tablewrap"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Dispositivos</th><th>Cierre sin uso</th><th class="right">€/hora</th><th>Color</th><th>Estado</th><th>Conectado</th><th></th></tr></thead>
+      <tbody>${P.map((p) => `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.usuario)}</td><td>${correos[p.id] ? esc(correos[p.id]) : '<span class="muted small">Sin correo</span>'}</td><td>${esc(nombreRol(p.rol))}</td><td>${dispTxt(p)}</td><td>${esc(textoMinutos(minutosValidos(p.inactividad_min)))}</td><td class="right num">${money(p.precio_hora)}</td><td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${attr(hex(p.color, '#1F3A6E'))}"></span></td><td>${p.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip bad">Sin acceso</span>'}</td><td>${conectado(p)}</td><td class="right"><button type="button" class="btn sm" data-e="${p.id}">Editar</button></td></tr>`).join('')}</tbody></table></div></section>`;
     T.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => {
       const p = P.find((x) => x.id === b.dataset.cerrar);
       modal('Cerrar sesión', `<p style="margin:0">¿Cerrar la sesión de <b>${esc(p.nombre)}</b> en <b>${esc(ses[p.id]?.dispositivo || 'su dispositivo')}</b>? Si está trabajando en ese momento, perderá lo que no haya guardado.</p>`, {
@@ -366,14 +367,16 @@ export async function render(el, params) {
         <label class="check full"><input type="checkbox" name="activo" ${p.activo ? 'checked' : ''} ${yo ? 'disabled' : ''}> Puede entrar en la aplicación</label>
         <fieldset class="full" style="border:1px solid var(--line, #e5e7eb);border-radius:10px;padding:10px 12px;margin:0"><legend class="small" style="padding:0 6px">Puede entrar desde</legend>
           <div style="display:flex;flex-wrap:wrap;gap:6px 18px">${DISPOSITIVOS.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}" ${p[k] !== false ? 'checked' : ''} ${yo ? 'disabled' : ''}> ${esc(t)}</label>`).join('')}</div>
-          ${yo ? '<p class="muted small" style="margin:6px 0 0">Tu propio rol, acceso y dispositivos los cambia otro administrador (así nadie se queda fuera por error).</p>' : ''}
-        </fieldset></div>`, {
+          ${yo ? '<p class="muted small" style="margin:6px 0 0">Tu propio rol, acceso, dispositivos y cierre por inactividad los cambia otro administrador (así nadie se queda fuera por error).</p>' : ''}
+        </fieldset>
+        <div class="field"><label for="f-inact">Cerrar la sesión tras este tiempo sin uso</label><select id="f-inact" name="inactividad_min" ${yo ? 'disabled' : ''}>${OPCIONES_INACTIVIDAD.map((m) => opt(m, textoMinutos(m), minutosValidos(p.inactividad_min))).join('')}</select></div></div>`, {
         onOk: async (root) => {
           const o = formData(root);
           const upd = { nombre: o.nombre || p.nombre, precio_hora: Number(o.precio_hora) || 0, color: hex(o.color, '#1F3A6E') };
           if (!yo) {
             upd.rol = o.rol; upd.activo = o.activo;
             DISPOSITIVOS.forEach(([k]) => { upd[k] = !!o[k]; });
+            upd.inactividad_min = minutosValidos(o.inactividad_min);
             if (upd.activo && !DISPOSITIVOS.some(([k]) => upd[k])) throw new Error('Marca al menos un dispositivo, o quita "Puede entrar en la aplicación"');
           }
           ok(await sb.from('perfiles').update(upd).eq('id', p.id));
