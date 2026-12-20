@@ -4,18 +4,14 @@
 // se le manda por correo un enlace de un solo uso (caduca en 1 hora) para
 // poner una contraseña nueva. Siempre se contesta lo mismo, exista o no el
 // usuario, para no revelar quién trabaja en el taller.
-// El correo sale por Resend: secretos RESEND_API_KEY y RESEND_FROM.
-// Antibots: si está el secreto TURNSTILE_SECRET, la petición tiene que traer un
-// captchaToken válido de Cloudflare Turnstile; si no lo trae, no se envía nada.
+// El correo sale por el servidor de Configuración › Correo (ver _shared/correo.ts).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { enviarCorreo } from "../_shared/correo.ts";
 
 // El enlace siempre apunta a la web del taller (nunca a lo que diga quien llama).
 const APP_URL = Deno.env.get("APP_URL") ?? "https://suckware.github.io/crm-taller/";
 const ORIGENES = ["https://suckware.github.io", "http://localhost:5173", "http://localhost:4173"];
-const RESEND_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const RESEND_FROM = Deno.env.get("RESEND_FROM") ?? "Taller <onboarding@resend.dev>";
 const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET") ?? "";
-
 // Pregunta a Cloudflare si el código del antibots es bueno (sirve una sola vez).
 async function esPersona(token: string, ip: string): Promise<boolean> {
   if (!TURNSTILE_SECRET) return true; // antibots aún sin configurar
@@ -84,25 +80,19 @@ Deno.serve(async (req) => {
     if (e2) throw e2;
     const enlace = `${APP_URL}?clave=${encodeURIComponent(link.properties.hashed_token)}`;
 
-    if (!RESEND_KEY) {
-      console.error("Falta el secreto RESEND_API_KEY: no se ha podido enviar el correo de recuperación");
-      return await responder();
-    }
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        from: RESEND_FROM,
-        to: [d.correo],
-        subject: "Cambiar tu contraseña del taller",
-        text: `Hola ${d.nombre}:\n\nHemos recibido una petición para cambiar la contraseña de tu usuario "${usuario}".\nAbre este enlace para poner una nueva (caduca en 1 hora y solo sirve una vez):\n\n${enlace}\n\nSi no lo has pedido tú, ignora este correo: tu contraseña no cambia.`,
-        html: `<p>Hola ${esc(d.nombre)}:</p><p>Hemos recibido una petición para cambiar la contraseña de tu usuario <b>${esc(usuario)}</b>.</p>
+    // Se envía en segundo plano: así la respuesta tarda lo mismo exista o no el usuario
+    const envio = enviarCorreo(sb, {
+      to: d.correo,
+      subject: "Cambiar tu contraseña del taller",
+      text: `Hola ${d.nombre}:\n\nHemos recibido una petición para cambiar la contraseña de tu usuario "${usuario}".\nAbre este enlace para poner una nueva (caduca en 1 hora y solo sirve una vez):\n\n${enlace}\n\nSi no lo has pedido tú, ignora este correo: tu contraseña no cambia.`,
+      html: `<p>Hola ${esc(d.nombre)}:</p><p>Hemos recibido una petición para cambiar la contraseña de tu usuario <b>${esc(usuario)}</b>.</p>
 <p><a href="${esc(enlace)}" style="display:inline-block;padding:12px 20px;background:#1F3A6E;color:#fff;border-radius:8px;text-decoration:none">Poner una contraseña nueva</a></p>
 <p style="color:#555">El enlace caduca en 1 hora y solo sirve una vez. Si no lo has pedido tú, ignora este correo: tu contraseña no cambia.</p>`,
-      }),
     });
-    if (!r.ok) console.error("Resend respondió", r.status, await r.text().catch(() => ""));
+    // deno-lint-ignore no-explicit-any
+    const er = (globalThis as any).EdgeRuntime;
+    const fin = envio.then((m) => { if (m) console.error(m); });
+    if (er?.waitUntil) er.waitUntil(fin); else await fin;
     return await responder();
   } catch (e) {
     console.error(e);

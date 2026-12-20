@@ -228,10 +228,10 @@ function renderLogin(msg = '') {
     if (!/^[a-z0-9._-]{2,40}(@[a-z0-9.-]+)?$/.test(u)) { err.textContent = 'Usuario no válido.'; return; }
     btn.disabled = true; btn.textContent = 'Entrando…'; err.textContent = '';
     const email = u.includes('@') ? u : `${u}@${DOMINIO_USUARIOS}`;
+    // Si el antibots no llega a dar el código (red, app del móvil...), se intenta igual:
+    // quien decide es el servidor, que rechaza la entrada si de verdad lo exige.
     let captchaToken;
-    try { captchaToken = await captcha.token(); } catch {
-      btn.disabled = false; btn.textContent = 'Entrar'; err.textContent = MENSAJE_CAPTCHA; captcha.reiniciar(); return;
-    }
+    try { captchaToken = await captcha.token(); } catch { captchaToken = undefined; }
     const { data, error } = await sb.auth.signInWithPassword({ email, password: p, options: { captchaToken } });
     captcha.reiniciar(); // el código ya se ha gastado
     if (error) {
@@ -328,9 +328,7 @@ function renderOlvido(usuario = '') {
     if (!/^[a-z0-9._-]{2,40}$/.test(u)) { err.textContent = 'Usuario no válido.'; return; }
     btn.disabled = true; btn.textContent = 'Enviando…'; err.textContent = '';
     let captchaToken;
-    try { captchaToken = await captcha.token(); } catch {
-      btn.disabled = false; btn.textContent = 'Enviar enlace'; err.textContent = MENSAJE_CAPTCHA; captcha.reiniciar(); return;
-    }
+    try { captchaToken = await captcha.token(); } catch { captchaToken = undefined; }
     const { error } = await sb.functions.invoke('recuperar-clave', { body: { usuario: u, captchaToken } });
     captcha.reiniciar();
     if (error) { btn.disabled = false; btn.textContent = 'Enviar enlace'; err.textContent = 'No se ha podido enviar. Inténtalo de nuevo en un momento.'; return; }
