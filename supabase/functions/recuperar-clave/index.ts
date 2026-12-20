@@ -5,6 +5,8 @@
 // poner una contraseña nueva. Siempre se contesta lo mismo, exista o no el
 // usuario, para no revelar quién trabaja en el taller.
 // El correo sale por Resend: secretos RESEND_API_KEY y RESEND_FROM.
+// Antibots: si está el secreto TURNSTILE_SECRET, la petición tiene que traer un
+// captchaToken válido de Cloudflare Turnstile; si no lo trae, no se envía nada.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // El enlace siempre apunta a la web del taller (nunca a lo que diga quien llama).
@@ -12,6 +14,27 @@ const APP_URL = Deno.env.get("APP_URL") ?? "https://suckware.github.io/crm-talle
 const ORIGENES = ["https://suckware.github.io", "http://localhost:5173", "http://localhost:4173"];
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const RESEND_FROM = Deno.env.get("RESEND_FROM") ?? "Taller <onboarding@resend.dev>";
+const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET") ?? "";
+
+// Pregunta a Cloudflare si el código del antibots es bueno (sirve una sola vez).
+async function esPersona(token: string, ip: string): Promise<boolean> {
+  if (!TURNSTILE_SECRET) return true; // antibots aún sin configurar
+  if (!token || token.length > 2048) return false;
+  const form = new FormData();
+  form.append("secret", TURNSTILE_SECRET);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", body: form, signal: AbortSignal.timeout(10_000),
+    });
+    const d = await r.json() as { success?: boolean; action?: string };
+    return d.success === true && d.action === "recuperar";
+  } catch (e) {
+    console.error("No se ha podido comprobar el antibots", e);
+    return false;
+  }
+}
 
 function cors(req: Request) {
   const o = req.headers.get("origin") ?? "";
@@ -41,11 +64,13 @@ Deno.serve(async (req) => {
   };
 
   try {
-    const body = await req.json().catch(() => ({}));
-    const usuario = String((body as { usuario?: unknown }).usuario ?? "").trim().toLowerCase();
+    const body = await req.json().catch(() => ({})) as { usuario?: unknown; captchaToken?: unknown };
+    const usuario = String(body.usuario ?? "").trim().toLowerCase();
     if (!/^[a-z0-9._-]{2,40}$/.test(usuario)) return await responder();
 
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim();
+    // Sin antibots válido se contesta lo mismo de siempre, pero no se envía nada
+    if (!(await esPersona(String(body.captchaToken ?? ""), ip))) return await responder();
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
     const { data: destino, error } = await sb.rpc("recuperacion_destino", { p_usuario: usuario, p_ip: ip });

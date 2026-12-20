@@ -6,6 +6,7 @@ import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
 import { sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate } from './lib.js';
 import { I } from './icons.js';
+import { montarCaptcha, MENSAJE_CAPTCHA } from './captcha.js';
 import { activarCodigoPostal } from './cp.js';
 import { iniciarLatido, pararLatido, avisarCierre } from './sync.js';
 import * as panel from './views/panel.js';
@@ -193,6 +194,7 @@ function renderLogin(msg = '') {
       <p class="muted small">Solo para el equipo del taller</p>
       <div class="field"><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60"></div>
       <div class="field"><label for="p">Contraseña</label><div class="clave"><input id="p" name="password" type="password" autocomplete="current-password" required maxlength="128"><button type="button" class="ver" data-ver aria-label="Mostrar contraseña" aria-pressed="false">${I.ojo}</button></div></div>
+      <div class="captcha" data-captcha></div>
       <div class="err" role="alert">${esc(msg)}</div>
       <button class="btn pri" type="submit">Entrar</button>
       <button type="button" class="linkbtn" data-olvido>He olvidado mi contraseña</button>
@@ -207,6 +209,7 @@ function renderLogin(msg = '') {
   });
   app.querySelector('[data-olvido]').addEventListener('click', () => renderOlvido(app.querySelector('#u').value.trim()));
   const f = app.querySelector('form');
+  const captcha = montarCaptcha(f.querySelector('[data-captcha]'), 'entrar');
   // Un solo intento a la vez: en el iPhone, el botón "Ir" del teclado y el toque en
   // "Entrar" pueden mandar el formulario dos veces seguidas. Cada envío abriría una
   // sesión distinta y la primera se quedaría reservada, bloqueando al propio usuario.
@@ -225,10 +228,16 @@ function renderLogin(msg = '') {
     if (!/^[a-z0-9._-]{2,40}(@[a-z0-9.-]+)?$/.test(u)) { err.textContent = 'Usuario no válido.'; return; }
     btn.disabled = true; btn.textContent = 'Entrando…'; err.textContent = '';
     const email = u.includes('@') ? u : `${u}@${DOMINIO_USUARIOS}`;
-    const { data, error } = await sb.auth.signInWithPassword({ email, password: p });
+    let captchaToken;
+    try { captchaToken = await captcha.token(); } catch {
+      btn.disabled = false; btn.textContent = 'Entrar'; err.textContent = MENSAJE_CAPTCHA; captcha.reiniciar(); return;
+    }
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: p, options: { captchaToken } });
+    captcha.reiniciar(); // el código ya se ha gastado
     if (error) {
       btn.disabled = false; btn.textContent = 'Entrar';
-      err.textContent = /rate|many/i.test(error.message) ? 'Demasiados intentos. Espera un momento.' : 'Usuario o contraseña incorrectos.';
+      err.textContent = /rate|many/i.test(error.message) ? 'Demasiados intentos. Espera un momento.'
+        : /captcha/i.test(error.message) ? MENSAJE_CAPTCHA : 'Usuario o contraseña incorrectos.';
       return;
     }
     let r;
@@ -303,6 +312,7 @@ function renderOlvido(usuario = '') {
       <h1>Recuperar la contraseña</h1>
       <p class="muted small">Escribe tu usuario. Te enviaremos un enlace al correo que tengas registrado en el taller.</p>
       <div class="field"><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60" value="${attr(usuario.replace(/@.*$/, ''))}"></div>
+      <div class="captcha" data-captcha></div>
       <div class="err" role="alert"></div>
       <button class="btn pri" type="submit">Enviar enlace</button>
       <button type="button" class="linkbtn" data-volver>Volver a entrar</button>
@@ -310,13 +320,19 @@ function renderOlvido(usuario = '') {
   </div></div>`;
   const f = app.querySelector('form');
   f.querySelector('[data-volver]').addEventListener('click', () => renderLogin());
+  const captcha = montarCaptcha(f.querySelector('[data-captcha]'), 'recuperar');
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = f.querySelector('button[type=submit]'); const err = f.querySelector('.err');
     const u = f.usuario.value.trim().toLowerCase().replace(/@.*$/, '');
     if (!/^[a-z0-9._-]{2,40}$/.test(u)) { err.textContent = 'Usuario no válido.'; return; }
     btn.disabled = true; btn.textContent = 'Enviando…'; err.textContent = '';
-    const { error } = await sb.functions.invoke('recuperar-clave', { body: { usuario: u } });
+    let captchaToken;
+    try { captchaToken = await captcha.token(); } catch {
+      btn.disabled = false; btn.textContent = 'Enviar enlace'; err.textContent = MENSAJE_CAPTCHA; captcha.reiniciar(); return;
+    }
+    const { error } = await sb.functions.invoke('recuperar-clave', { body: { usuario: u, captchaToken } });
+    captcha.reiniciar();
     if (error) { btn.disabled = false; btn.textContent = 'Enviar enlace'; err.textContent = 'No se ha podido enviar. Inténtalo de nuevo en un momento.'; return; }
     f.innerHTML = `<img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport"><h1>Revisa tu correo</h1>
       <p>Si el usuario <b>${esc(u)}</b> tiene un correo registrado, le hemos enviado un enlace para poner una contraseña nueva. Caduca en 1 hora.</p>

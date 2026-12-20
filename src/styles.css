@@ -188,6 +188,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
 .login h1 { text-align: center; font-size: 22px; }
 .login p { text-align: center; margin: 0; }
 .err { color: var(--bad); font-size: 14px; font-weight: 600; }
+.login .captcha { display: flex; justify-content: center; }
+.login .captcha:empty { display: none; }
 
 /* Invoice */
 .invoice { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 34px; max-width: 860px; display: flex; flex-direction: column; gap: 22px; }
