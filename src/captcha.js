@@ -28,7 +28,7 @@ function cargarScript() {
 }
 
 // Pone el antibots dentro de `caja` y devuelve { token(), reiniciar(), quitar() }.
-// token() espera a que Cloudflare dé el código (máximo 30 s) y lanza un error si no llega.
+// token() espera a que Cloudflare dé el código (máximo 12 s) y lanza un error si no llega.
 export function montarCaptcha(caja, accion) {
   if (!captchaActivo()) return { token: async () => undefined, reiniciar() {}, quitar() {} };
   let id = null; let actual = null; let esperando = [];
@@ -53,7 +53,7 @@ export function montarCaptcha(caja, accion) {
       return new Promise((ok, mal) => {
         const w = { ok, mal };
         esperando.push(w);
-        setTimeout(() => { esperando = esperando.filter((x) => x !== w); mal(new Error('antibots')); }, 30_000);
+        setTimeout(() => { esperando = esperando.filter((x) => x !== w); mal(new Error('antibots')); }, 12_000);
       });
     },
     // Cada código vale para un intento: tras usarlo se pide otro.

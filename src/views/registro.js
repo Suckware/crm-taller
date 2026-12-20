@@ -17,7 +17,7 @@ const PESTANAS = [
 const TABLAS = {
   citas: 'Cita', factura_lineas: 'Línea de factura', reparacion_piezas: 'Pieza en orden', reparacion_horas: 'Horas en orden',
   facturas: 'Factura', reparaciones: 'Orden de reparación', piezas: 'Artículo del almacén', clientes: 'Cliente / proveedor',
-  contactos: 'Contacto', datos_bancarios: 'Datos bancarios', motos: 'Vehículo', perfiles: 'Usuario', tarifas: 'Tarifa',
+  contactos: 'Contacto', datos_bancarios: 'Datos bancarios', correo: 'Correo del taller', motos: 'Vehículo', perfiles: 'Usuario', tarifas: 'Tarifa',
   impuestos: 'Impuesto', config: 'Configuración', factura_reparaciones: 'Orden en factura', remesas: 'Remesa', remesa_recibos: 'Recibo de remesa', roles: 'Rol',
 };
 const ACCIONES = { alta: ['Alta', 'ok'], cambio: ['Cambio', 'info'], borrado: ['Borrado', 'bad'] };

@@ -12,7 +12,7 @@ const TEMAS = [
 // Las pestañas se agrupan en apartados para que quepan en cualquier pantalla.
 // Los enlaces siguen siendo #/config?t=<pestaña>, así que los accesos directos de otras pantallas no cambian.
 const GRUPOS = [
-  ['taller', 'Taller', [['taller', 'Datos del taller'], ['apariencia', 'Logo y colores'], ['campos', 'Campos personalizados']]],
+  ['taller', 'Taller', [['taller', 'Datos del taller'], ['correo', 'Correo'], ['apariencia', 'Logo y colores'], ['campos', 'Campos personalizados']]],
   ['precios', 'Precios e impuestos', [['impuestos', 'Impuestos'], ['tarifas', 'Tarifas']]],
   ['accesos', 'Usuarios y accesos', [['usuarios', 'Usuarios'], ['roles', 'Roles y ventanas'], ['equipos', 'Equipo del taller']]],
   ['sistema', 'Licencia y datos', [['licencia', 'Licencia'], ['importar', 'Importar datos']]],
@@ -102,6 +102,8 @@ export async function render(el, params) {
       } catch (e) { fail(e); }
     });
   }
+
+  if (tab === 'correo') { await tabCorreo(T); return; }
 
   if (tab === 'apariencia') {
     let acc = cfg.color_acento, side = cfg.color_lateral;
@@ -392,4 +394,112 @@ async function guardarCorreo(id, correo) {
 }
 
 // Vuelve a pintar la pantalla entera (menú y avisos cambian con la licencia)
+// ---------- Correo del taller (como en cualquier programa de correo) ----------
+// Servidor saliente (SMTP) para enviar y entrante (IMAP o POP3) guardado para más adelante.
+// La contraseña viaja una vez al servidor y se guarda cifrada: aquí nunca se vuelve a ver.
+const PROVEEDORES = {
+  gmail: { n: 'Gmail', s: ['smtp.gmail.com', 465, 'ssl'], imap: ['imap.gmail.com', 993, 'ssl'], pop3: ['pop.gmail.com', 995, 'ssl'],
+    ayuda: 'Gmail necesita una <b>contraseña de aplicación</b> (no la normal): en tu cuenta de Google, Seguridad › Verificación en dos pasos (actívala) › Contraseñas de aplicaciones.' },
+  yahoo: { n: 'Yahoo', s: ['smtp.mail.yahoo.com', 465, 'ssl'], imap: ['imap.mail.yahoo.com', 993, 'ssl'], pop3: ['pop.mail.yahoo.com', 995, 'ssl'],
+    ayuda: 'Yahoo necesita una <b>contraseña de aplicación</b>: Información de la cuenta › Seguridad de la cuenta › Generar contraseña de aplicación.' },
+  zoho: { n: 'Zoho Mail', s: ['smtp.zoho.eu', 465, 'ssl'], imap: ['imap.zoho.eu', 993, 'ssl'], pop3: ['pop.zoho.eu', 995, 'ssl'], ayuda: '' },
+  ionos: { n: 'IONOS (1&1)', s: ['smtp.ionos.es', 465, 'ssl'], imap: ['imap.ionos.es', 993, 'ssl'], pop3: ['pop.ionos.es', 995, 'ssl'], ayuda: '' },
+  outlook: { n: 'Hotmail / Outlook', no: true },
+  otro: { n: 'Otro (el de mi dominio)', ayuda: 'Pide a tu proveedor de correo los datos del servidor. El saliente tiene que ser por el puerto 465 (SSL).' },
+};
+const CIFRADOS = [['ssl', 'SSL/TLS'], ['starttls', 'STARTTLS']];
+
+async function tabCorreo(T) {
+  const c = (ok(await sb.rpc('correo_config')) || [])[0] || null;
+  const yo = (await sb.from('usuarios_correo').select('correo').eq('user_id', state.user?.id || '').maybeSingle()).data?.correo || '';
+  const prov = c ? (Object.entries(PROVEEDORES).find(([, p]) => p.s?.[0] === c.host)?.[0] || 'otro') : 'gmail';
+  const sel = (name, opts, val) => `<div class="field"><label for="f-${name}">${name === 'cifrado' || name === 'entrante_cifrado' ? 'Cifrado' : 'Tipo'}</label><select id="f-${name}" name="${name}">${opts.map(([v, t]) => opt(v, t, val)).join('')}</select></div>`;
+  T.innerHTML = `<section class="card" style="max-width:860px" data-f>
+    <h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Correo del taller ${c ? '<span class="chip ok">Configurado</span>' : '<span class="chip warn">Sin configurar</span>'}</h2>
+    <p class="muted small" style="margin:0">Desde este correo salen los avisos del programa, como el enlace de "He olvidado mi contraseña". La contraseña se guarda cifrada y no se puede volver a ver.</p>
+    <div class="form">
+      <div class="field"><label for="f-prov">Proveedor</label><select id="f-prov" data-prov>${Object.entries(PROVEEDORES).map(([k, p]) => opt(k, p.n, prov)).join('')}</select></div>
+    </div>
+    <div class="aviso" data-ayuda hidden></div>
+    <h3 style="margin:0">Cuenta</h3>
+    <div class="form">
+      ${field('Dirección de correo', 'remitente', c?.remitente || '', 'email', 'maxlength="200" autocomplete="off" required')}
+      ${field('Usuario (normalmente, la misma dirección)', 'usuario', c?.usuario || '', 'text', 'maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" required')}
+      <div class="field"><label for="f-clave">Contraseña${prov === 'gmail' || prov === 'yahoo' ? ' de aplicación' : ''}</label><input id="f-clave" name="clave" type="password" autocomplete="new-password" maxlength="200" placeholder="${c?.tiene_clave ? 'Guardada. Escribe otra solo para cambiarla' : ''}"></div>
+      ${field('Nombre que verán al recibirlo', 'nombre', c?.nombre || cfgNombre(), 'text', 'maxlength="80"')}
+    </div>
+    <h3 style="margin:0">Servidor saliente (SMTP)</h3>
+    <div class="form">
+      ${field('Servidor', 'host', c?.host || '', 'text', 'maxlength="120" autocapitalize="none" spellcheck="false" required')}
+      ${field('Puerto', 'puerto', c?.puerto || 465, 'number', 'min="1" max="65535" required')}
+      ${sel('cifrado', CIFRADOS, c?.cifrado || 'ssl')}
+    </div>
+    <h3 style="margin:0">Servidor entrante</h3>
+    <p class="muted small" style="margin:0">Se guarda para más adelante (por ejemplo, para leer el correo desde el programa). Ahora mismo solo se usa el saliente.</p>
+    <div class="form">
+      ${sel('entrante_tipo', [['imap', 'IMAP'], ['pop3', 'POP3']], c?.entrante_tipo || 'imap')}
+      ${field('Servidor', 'entrante_host', c?.entrante_host || '', 'text', 'maxlength="120" autocapitalize="none" spellcheck="false"')}
+      ${field('Puerto', 'entrante_puerto', c?.entrante_puerto || 993, 'number', 'min="1" max="65535"')}
+      ${sel('entrante_cifrado', [...CIFRADOS, ['ninguno', 'Sin cifrar']], c?.entrante_cifrado || 'ssl')}
+    </div>
+    <div class="actions"><button type="button" class="btn pri" data-g>Guardar</button>${c ? '<button type="button" class="btn danger" data-borrar>Quitar el correo</button>' : ''}</div>
+    ${c ? `<h3 style="margin:0">Probar</h3>
+    <div class="form"><div class="field"><label for="f-para">Enviar un correo de prueba a</label><input id="f-para" type="email" maxlength="200" value="${attr(yo)}"></div></div>
+    <div class="actions"><button type="button" class="btn" data-probar>Enviar correo de prueba</button></div>` : ''}
+  </section>`;
+  const F = T.querySelector('[data-f]');
+  const ayuda = F.querySelector('[data-ayuda]');
+  const poner = (k, rellenar) => {
+    const p = PROVEEDORES[k];
+    const bloqueado = !!p.no;
+    ayuda.hidden = !(p.no || p.ayuda);
+    ayuda.innerHTML = p.no ? '<b>Hotmail y Outlook no se pueden usar</b>Microsoft solo acepta envíos por el puerto 587, que el servidor de la nube no permite, y ya no deja usar la contraseña desde otros programas. Usa Gmail, Yahoo o el correo de tu dominio.' : (p.ayuda || '');
+    F.querySelector('[data-g]').disabled = bloqueado;
+    if (!rellenar || !p.s) return;
+    const [h, pu, ci] = p.s; F.querySelector('[name=host]').value = h; F.querySelector('[name=puerto]').value = pu; F.querySelector('[name=cifrado]').value = ci;
+    const tipo = F.querySelector('[name=entrante_tipo]').value; const e = p[tipo];
+    if (e) { F.querySelector('[name=entrante_host]').value = e[0]; F.querySelector('[name=entrante_puerto]').value = e[1]; F.querySelector('[name=entrante_cifrado]').value = e[2]; }
+  };
+  poner(prov, !c);
+  F.querySelector('[data-prov]').addEventListener('change', (e) => poner(e.target.value, true));
+  F.querySelector('[name=entrante_tipo]').addEventListener('change', () => { const k = F.querySelector('[data-prov]').value; if (PROVEEDORES[k].s) poner(k, true); else F.querySelector('[name=entrante_puerto]').value = F.querySelector('[name=entrante_tipo]').value === 'pop3' ? 995 : 993; });
+  F.querySelector('[name=remitente]').addEventListener('change', (e) => { const u = F.querySelector('[name=usuario]'); if (!u.value) u.value = e.target.value.trim(); });
+  F.querySelector('[data-g]').addEventListener('click', async (ev) => {
+    const b = ev.currentTarget;
+    try {
+      const o = {};
+      F.querySelectorAll('[name]').forEach((x) => { o[x.name] = x.name === 'clave' ? x.value : x.value.trim(); });
+      if (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(o.remitente)) throw new Error('Escribe la dirección de correo');
+      if (!o.usuario) throw new Error('Escribe el usuario');
+      if (!/^[A-Za-z0-9.-]{3,120}$/.test(o.host)) throw new Error('Escribe el servidor saliente');
+      o.puerto = Math.floor(Number(o.puerto));
+      if (o.puerto === 587 || o.puerto === 25) throw new Error(`El servidor de la nube no deja enviar por el puerto ${o.puerto}. Usa el 465 con SSL/TLS.`);
+      if (!(o.puerto >= 1 && o.puerto <= 65535)) throw new Error('Puerto no válido');
+      if (o.entrante_host && !/^[A-Za-z0-9.-]{3,120}$/.test(o.entrante_host)) throw new Error('El servidor entrante no es válido');
+      if (!o.entrante_host) { o.entrante_tipo = ''; o.entrante_puerto = ''; o.entrante_cifrado = ''; }
+      if (!c?.tiene_clave && !o.clave) throw new Error('Escribe la contraseña');
+      b.disabled = true;
+      ok(await sb.rpc('correo_guardar', { p: o }));
+      toast('Correo guardado'); tabCorreo(T);
+    } catch (e) { fail(e); b.disabled = false; }
+  });
+  F.querySelector('[data-borrar]')?.addEventListener('click', async () => {
+    if (!(await confirmar('Se quitará el correo del taller y se borrará su contraseña. El programa no podrá enviar correos hasta que lo vuelvas a poner.', 'Quitar'))) return;
+    try { ok(await sb.rpc('correo_borrar')); toast('Correo quitado'); tabCorreo(T); } catch (e) { fail(e); }
+  });
+  F.querySelector('[data-probar]')?.addEventListener('click', async (ev) => {
+    const b = ev.currentTarget; const para = F.querySelector('#f-para').value.trim();
+    if (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(para)) return toast('Escribe a qué correo enviarlo', true);
+    b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      const { data, error } = await sb.functions.invoke('correo-prueba', { body: { para } });
+      if (error) throw new Error('No se ha podido enviar la prueba. Inténtalo de nuevo.');
+      if (!data?.ok) throw new Error(data?.error || 'No se ha podido enviar');
+      toast(`Enviado a ${para}. Míralo en su bandeja (y en correo no deseado).`);
+    } catch (e) { toast(e.message, true); }
+    b.disabled = false; b.textContent = 'Enviar correo de prueba';
+  });
+}
+const cfgNombre = () => state.config?.nombre_taller || 'Taller';
+
 function route2() { window.dispatchEvent(new HashChangeEvent('hashchange')); }
