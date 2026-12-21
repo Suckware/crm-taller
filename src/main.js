@@ -7,6 +7,7 @@ import './styles.css';
 import { sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate } from './lib.js';
 import { I } from './icons.js';
 import { montarCaptcha, MENSAJE_CAPTCHA } from './captcha.js';
+import { vigilarInactividad, marcarActividad, caducada } from './inactividad.js';
 import { activarCodigoPostal } from './cp.js';
 import { iniciarLatido, pararLatido, avisarCierre } from './sync.js';
 import * as panel from './views/panel.js';
@@ -83,7 +84,7 @@ function shell(active) {
     </div>
     <nav class="bottomnav" aria-label="Accesos rápidos">${bottom}</nav>
   </div>`;
-  app.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', salir));
+  app.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', () => salir()));
   menuPlegable();
   return document.getElementById('view');
 }
@@ -125,14 +126,16 @@ async function soltarSesion() {
   try { await sb.rpc('liberar_sesion'); } catch { /* sin conexión: caducará sola */ }
 }
 
-async function salir() {
+async function salir(mensaje = '') {
+  vigilarInactividad(null);
   await avisarCierre(); pararLatido(); // el equipo del taller se cierra bien: nadie verá el aviso amarillo
   try { await sb.rpc('liberar_sesion'); } catch { /* sin conexión: caducará sola */ } // el usuario queda libre para otro dispositivo al momento
   await sb.auth.signOut();
   state.user = state.perfil = null;
   location.hash = '#/';
-  renderLogin();
+  renderLogin(mensaje);
 }
+const MSG_INACTIVIDAD = 'Se ha cerrado la sesión por inactividad. Vuelve a entrar.';
 
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || '/';
@@ -250,6 +253,7 @@ function renderLogin(msg = '') {
       err.textContent = r.mensaje || mensajeSesion(r);
       return;
     }
+    marcarActividad();
     await arrancar(data.session);
   }
   f.usuario.focus();
@@ -388,6 +392,7 @@ function renderNuevaClave(tokenHash) {
       return;
     }
     toast('Contraseña cambiada');
+    marcarActividad();
     await arrancar(data.session);
   });
   f.querySelector('#pw1').focus();
@@ -403,6 +408,8 @@ async function arrancar(session) {
     renderLogin('Este usuario no tiene acceso al taller.');
     return;
   }
+  // Si se dejó la sesión abierta y ha pasado su tiempo sin uso, hay que entrar otra vez
+  if (caducada(perfil.inactividad_min)) { state.perfil = perfil; await salir(MSG_INACTIVIDAD); return; }
   state.perfil = perfil;
   try { await cargarComunes(); } catch (e) {
     // Si no se llega a entrar, se libera la sesión reservada: así no bloquea el siguiente intento
@@ -414,6 +421,7 @@ async function arrancar(session) {
   }
   route();
   vigilarSesion();
+  vigilarInactividad(perfil.inactividad_min, () => { if (state.perfil) salir(MSG_INACTIVIDAD); });
   iniciarLatido(); // solo hace algo si este ordenador es el equipo del taller
   // Una vez al entrar (como mucho cada 6 h) se pregunta a la consola cómo está la licencia
   const antes = JSON.stringify(state.licencia);
@@ -421,7 +429,7 @@ async function arrancar(session) {
 }
 
 sb.auth.onAuthStateChange((ev) => {
-  if (ev === 'SIGNED_OUT' && state.perfil) { state.perfil = null; renderLogin(); }
+  if (ev === 'SIGNED_OUT' && state.perfil) { vigilarInactividad(null); state.perfil = null; renderLogin(); }
 });
 
 (async () => {

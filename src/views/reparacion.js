@@ -104,13 +104,14 @@ export async function render(el, params) {
       const pad = firmaPad(c);
       T.querySelector('[data-limpiar]').addEventListener('click', pad.clear);
       T.querySelector('[data-firmar]').addEventListener('click', async (e) => {
+        const b = e.currentTarget; // tras un await, e.currentTarget ya no existe
         try {
           if (!T.querySelector('[data-acepta]').checked) throw new Error('El cliente debe aceptar las condiciones');
           if (pad.empty()) throw new Error('Falta la firma');
-          e.currentTarget.disabled = true;
+          b.disabled = true;
           ok(await sb.from('reparaciones').update({ firma: pad.data(), firmado_en: new Date().toISOString(), acepta_condiciones: true, firmado_por: T.querySelector('[data-firmante]').value.trim() || r.clientes.nombre }).eq('id', id));
           toast('Firma guardada'); recargar();
-        } catch (err) { fail(err); e.currentTarget.disabled = false; }
+        } catch (err) { fail(err); b.disabled = false; }
       });
     }
   }
@@ -225,11 +226,12 @@ export async function render(el, params) {
         <button type="button" class="btn pri" data-fact style="align-self:flex-start" ${totPiezas + totHoras <= 0 ? 'disabled' : ''}>Crear factura</button>
         ${totPiezas + totHoras <= 0 ? '<p class="muted small" style="margin:0">Añade piezas u horas antes de facturar.</p>' : ''}</section>`;
     T.querySelector('[data-fact]')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
+      const b = e.currentTarget; // tras un await, e.currentTarget ya no existe
+      b.disabled = true;
       try {
         const fid = ok(await sb.rpc('facturar_reparacion', { p_reparacion: id, p_impuesto: Number(T.querySelector('#f-imp').value) }));
         toast('Factura creada'); location.hash = `#/factura/${fid}`;
-      } catch (err) { fail(err); e.currentTarget.disabled = false; }
+      } catch (err) { fail(err); b.disabled = false; }
     });
   }
 }
