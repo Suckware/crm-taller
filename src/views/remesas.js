@@ -34,7 +34,7 @@ export async function renderRemesas(T) {
 async function descargarXml(id) {
   const [rq, lq] = await Promise.all([
     sb.from('remesas').select('*').eq('id', id).single(),
-    sb.from('remesa_recibos').select('*').eq('remesa_id', id).in('estado', ['incluido', 'cobrado', 'devuelto']).order('id'),
+    sb.rpc('sepa_recibos', { p_remesa: id }), // con el IBAN completo: solo se descifra para el fichero
   ]);
   const re = ok(rq);
   const xml = generarPain008(re, ok(lq));
@@ -49,14 +49,14 @@ async function descargarXml(id) {
 async function nuevaRemesa(recargar) {
   const [fq, bq, vq] = await Promise.all([
     sb.from('facturas').select('id,numero,fecha,total,cliente_id,clientes(nombre,forma_pago)').eq('tipo', 'ordinaria').eq('estado', 'pendiente').gt('total', 0).order('fecha').limit(1000),
-    sb.from('datos_bancarios').select('cliente_id,iban,mandato_sepa,fecha_mandato'),
+    sb.from('datos_bancarios').select('cliente_id,iban_oculto,mandato_sepa,fecha_mandato'),
     sb.from('remesa_recibos').select('factura_id').in('estado', ['incluido', 'cobrado']),
   ]);
   const banco = Object.fromEntries(ok(bq).map((b) => [b.cliente_id, b]));
   const enRemesa = new Set(ok(vq).map((x) => x.factura_id));
   const F = ok(fq).filter((f) => !enRemesa.has(f.id)).map((f) => {
     const b = banco[f.cliente_id];
-    const falta = !b?.iban ? 'Sin IBAN' : !b.mandato_sepa || !b.fecha_mandato ? 'Sin mandato SEPA' : '';
+    const falta = !b?.iban_oculto ? 'Sin IBAN' : !b.mandato_sepa || !b.fecha_mandato ? 'Sin mandato SEPA' : '';
     return { ...f, b, falta, domiciliado: f.clientes?.forma_pago === 'Domiciliación SEPA' };
   });
   const cargo = isoDay(diasHabiles(3));
@@ -68,7 +68,7 @@ async function nuevaRemesa(recargar) {
     <p class="muted small" style="margin:0">Facturas pendientes de cobro. Se marcan las de clientes con forma de pago «Domiciliación SEPA». Para incluir una factura, el cliente necesita IBAN y mandato firmado (ficha › Pagos y banco).</p>
     <div class="tablewrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th style="width:34px"><input type="checkbox" data-all aria-label="Marcar todas"></th><th>Factura</th><th>Fecha</th><th>Cliente</th><th>Cuenta</th><th class="right">Total</th></tr></thead>
     <tbody>${F.map((f) => `<tr><td><input type="checkbox" data-f="${f.id}" ${f.falta ? 'disabled' : f.domiciliado ? 'checked' : ''} aria-label="Incluir ${attr(f.numero)}"></td><td><b>${esc(f.numero)}</b></td><td>${fdate(f.fecha)}</td>
-      <td>${esc(f.clientes?.nombre)}</td><td class="small">${f.falta ? `<a href="#/cliente/${f.cliente_id}?t=pago" class="chip bad">${esc(f.falta)}</a>` : esc(ibanOculto(f.b.iban))}</td><td class="right num">${money(f.total)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No hay facturas pendientes de cobro fuera de otras remesas</td></tr>'}</tbody></table></div>
+      <td>${esc(f.clientes?.nombre)}</td><td class="small">${f.falta ? `<a href="#/cliente/${f.cliente_id}?t=pago" class="chip bad">${esc(f.falta)}</a>` : esc(f.b.iban_oculto)}</td><td class="right num">${money(f.total)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No hay facturas pendientes de cobro fuera de otras remesas</td></tr>'}</tbody></table></div>
     <p style="margin:0" data-sum></p>`, {
     wide: true, okText: 'Generar remesa y descargar XML',
     onOk: async (root) => {
