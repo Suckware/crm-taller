@@ -646,3 +646,44 @@ tr.click:hover td { background: var(--accent-tint); }
   .topbar button { border-color: rgba(255,255,255,.28); color: #fff; }
 }
 @media print { th { background: none; } }
+
+/* ===== Cabecera "espectacular" (21-dic): cada pantalla abre con una banda
+   oscura con el color de la marca, como la tarjeta del panel y la entrada.
+   Pestañas como selector de segmentos. Sigue siendo un solo color. */
+.main > .head:first-child, .main > .head.no-print:first-child { position: relative; overflow: hidden; isolation: isolate; padding: 26px 30px; border-radius: 24px; color: #fff;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 88%, #000) 0%, color-mix(in srgb, var(--accent) 40%, var(--side)) 55%, var(--side) 100%);
+  box-shadow: 0 24px 44px -30px color-mix(in srgb, var(--accent) 80%, #000); }
+.main > .head:first-child::before, .main > .head:first-child::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; z-index: -1; border: 1px solid rgba(255,255,255,.12); }
+.main > .head:first-child::before { width: 420px; height: 420px; right: -120px; top: -230px; background: rgba(255,255,255,.05); }
+.main > .head:first-child::after { width: 300px; height: 300px; right: 90px; top: -170px; }
+.main > .head:first-child h1 { color: #fff; font-size: 30px; }
+.main > .head:first-child .muted, .main > .head:first-child .t > div { color: rgba(255,255,255,.75); }
+.main > .head:first-child a:not(.btn) { color: #fff; }
+.main > .head:first-child .btn.pri { background: #fff; border-color: #fff; color: var(--accent-ink); box-shadow: 0 10px 24px -12px rgba(0,0,0,.5); }
+.main > .head:first-child .btn:not(.pri) { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.3); color: #fff; }
+.main > .head:first-child .btn:not(.pri):hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.5); color: #fff; }
+.main > .head:first-child select, .main > .head:first-child .inp { background: rgba(255,255,255,.95); color: var(--ink); border-color: transparent; }
+
+/* Pestañas como selector de segmentos */
+.tabs:not(.cfg-sub) { align-self: flex-start; max-width: 100%; gap: 4px; padding: 5px; border: 1px solid #E3E6EB; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+.tabs:not(.cfg-sub) a, .tabs:not(.cfg-sub) button { padding: 9px 16px; border: 0; margin: 0; border-radius: 10px; }
+.tabs:not(.cfg-sub) a:hover, .tabs:not(.cfg-sub) button:hover { background: #F2F3F6; color: var(--ink); }
+.tabs:not(.cfg-sub) .on, .tabs:not(.cfg-sub) .on:hover { background: var(--side); color: #fff; box-shadow: 0 6px 14px -8px rgba(15,23,42,.6); }
+
+/* Tarjetas con un brillo fino arriba */
+.card { position: relative; }
+.kpi { position: relative; overflow: hidden; }
+.kpi::after { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); opacity: .85; }
+
+@media (max-width: 720px) {
+  .main > .head:first-child { padding: 18px; border-radius: 20px; }
+  .main > .head:first-child h1 { font-size: 22px; }
+  .main > .head:first-child::before { width: 260px; height: 260px; right: -90px; top: -150px; }
+  .main > .head:first-child::after { display: none; }
+  .tabs:not(.cfg-sub) { align-self: stretch; }
+}
+@media print {
+  .main > .head:first-child { background: none; color: var(--ink); box-shadow: none; padding: 0; }
+  .main > .head:first-child h1 { color: var(--ink); }
+  .kpi::after { display: none; }
+}
