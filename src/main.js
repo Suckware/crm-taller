@@ -225,7 +225,7 @@ function renderLogin(msg = '') {
     try { await entrar(); } finally { entrando = false; }
   });
   async function entrar() {
-    const btn = f.querySelector('button'); const err = f.querySelector('.err');
+    const btn = f.querySelector('button[type=submit]'); const err = f.querySelector('.err');
     const u = f.usuario.value.trim().toLowerCase();
     const p = f.password.value;
     if (!u || !p) { err.textContent = 'Escribe usuario y contraseña.'; return; }
