@@ -619,13 +619,9 @@ body::before {
 .card.flat { background: #fff; }
 .card h2 { color: var(--accent-ink); }
 
-/* Cifras (resumen de reparación, facturación…): cada una con su color suave */
-.kpi { border: 0; border-left: 4px solid var(--k, var(--accent)); background: linear-gradient(135deg, color-mix(in srgb, var(--k, var(--accent)) 11%, #fff), #fff 75%); }
+/* Cifras (resumen de reparación, facturación…): con el color principal (Felix no quiere azul/verde/naranja) */
+.kpi { border: 1px solid var(--glass-line); background: linear-gradient(135deg, color-mix(in srgb, var(--k, var(--accent)) 11%, #fff), #fff 75%); }
 .kpi .v { color: color-mix(in srgb, var(--k, var(--accent)) 70%, #111); }
-.kpis > .kpi:nth-child(5n+2) { --k: #2563EB; }
-.kpis > .kpi:nth-child(5n+3) { --k: #0F8A6A; }
-.kpis > .kpi:nth-child(5n+4) { --k: #C26A0A; }
-.kpis > .kpi:nth-child(5n+5) { --k: #6D4BC4; }
 
 /* Tablas: cabecera con color */
 th { background: var(--accent-tint); color: var(--accent-ink); border-bottom: 2px solid var(--accent-line); }
@@ -642,15 +638,10 @@ tr.click:hover td { background: color-mix(in srgb, var(--accent) 7%, #fff); }
 .wday.today { box-shadow: 0 14px 28px -18px var(--accent); }
 .cita { background: color-mix(in srgb, var(--c, var(--accent)) 9%, #fff); }
 
-/* Reparaciones (tablero): cada columna con su color de estado */
+/* Reparaciones (tablero): columnas con el color principal */
 .col { background: color-mix(in srgb, var(--k, var(--accent)) 7%, rgba(255,255,255,.6)); }
 .col h3 { margin: -10px -10px 2px; padding: 12px 14px; border-radius: 18px 18px 0 0; background: color-mix(in srgb, var(--k, var(--accent)) 14%, #fff); color: color-mix(in srgb, var(--k, var(--accent)) 75%, #111); }
-.board > .col:nth-child(6n+2) { --k: #2563EB; }
-.board > .col:nth-child(6n+3) { --k: #C26A0A; }
-.board > .col:nth-child(6n+4) { --k: #6D4BC4; }
-.board > .col:nth-child(6n+5) { --k: #0F8A6A; }
-.board > .col:nth-child(6n+6) { --k: #475569; }
-.rcard { background: #fff; border-left: 4px solid var(--k, var(--accent)); }
+.rcard { background: #fff; }
 
 /* Botones secundarios y campos con un toque del color */
 .btn:not(.pri):not(.wa) { border-color: var(--accent-line); }
