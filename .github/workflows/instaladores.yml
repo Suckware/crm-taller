@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: SMS-Taller-Windows
+          name: Gestion-Taller-Windows
           path: |
             apps/windows/src-tauri/target/release/bundle/nsis/*.exe
             apps/windows/src-tauri/target/release/bundle/msi/*.msi
