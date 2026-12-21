@@ -305,6 +305,7 @@ async function borrarPieza(p, despues) {
 // Nueva pieza (ventana). Al guardar se abre su ficha, donde ya se edita directamente.
 function editarPieza(p, provs, recargar) {
   const m = modal('Nueva pieza', formPieza({}, provs), {
+    cls: 'modal-pieza',
     onOk: async (root) => { const id = await guardarPieza(root, {}); toast('Pieza guardada'); location.hash = `#/pieza/${id}`; },
   });
   enlazarMargen(m);

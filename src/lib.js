@@ -115,10 +115,10 @@ export function fail(e) {
 export function ok(res) { if (res.error) throw res.error; return res.data; }
 
 // ---------- Modal ----------
-export function modal(title, bodyHtml, { okText = 'Guardar', onOk, wide = false, cancelText = 'Cancelar' } = {}) {
+export function modal(title, bodyHtml, { okText = 'Guardar', onOk, wide = false, cancelText = 'Cancelar', cls = '' } = {}) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${attr(title)}" style="${wide ? 'max-width:860px' : ''}">
+  bg.innerHTML = `<div class="modal${cls ? ` ${attr(cls)}` : ''}" role="dialog" aria-modal="true" aria-label="${attr(title)}" style="${wide ? 'max-width:860px' : ''}">
     <h2>${esc(title)}</h2><div class="mbody">${bodyHtml}</div>
     <div class="foot"><button type="button" class="btn" data-x>${esc(cancelText)}</button>${onOk ? `<button type="button" class="btn pri" data-ok>${esc(okText)}</button>` : ''}</div></div>`;
   const close = () => bg.remove();
