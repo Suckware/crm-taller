@@ -1,7 +1,7 @@
 {
   "name": "crm-taller-movil",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "scripts": {
     "preparar:android": "cap add android && capacitor-assets generate --android && cap sync android",
     "preparar:ios": "cap add ios && capacitor-assets generate --ios && cap sync ios"

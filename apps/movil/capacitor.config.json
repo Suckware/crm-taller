@@ -17,5 +17,6 @@
     "limitsNavigationsToAppBoundDomains": false
   },
   "loggingBehavior": "none",
-  "backgroundColor": "#F1F3F9"
+  "backgroundColor": "#F1F3F9",
+  "appendUserAgent": "SMSTaller/1.1.0"
 }

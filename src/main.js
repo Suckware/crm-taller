@@ -22,6 +22,7 @@ import * as almacen from './views/almacen.js';
 import * as facturacion from './views/facturacion.js';
 import * as config from './views/config.js';
 import * as registro from './views/registro.js';
+import { textoVersion } from './version.js';
 
 const app = document.getElementById('app');
 
@@ -76,7 +77,7 @@ function shell(active) {
       <div class="nav">${nav}</div>
       <div class="grow"></div>
       <button type="button" class="fijar" data-fijar title="Dejar el menú siempre abierto">${I.pin}<span>${menuFijo() ? 'Plegar el menú' : 'Fijar menú abierto'}</span></button>
-      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button></div>
+      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><small class="version">${esc(textoVersion())}</small></div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
       <header class="topbar"><img src="./logo.png" alt=""><b>${esc(cfg.nombre_taller)}</b><a href="#/config" style="color:#fff" aria-label="Configuración">${I.config.replace('<svg', '<svg width="22" height="22"')}</a><button type="button" data-salir>Salir</button></header>
@@ -202,6 +203,7 @@ function renderLogin(msg = '') {
       <div class="err" role="alert">${esc(msg)}</div>
       <button class="btn pri" type="submit">Entrar</button>
       <button type="button" class="linkbtn" data-olvido>He olvidado mi contraseña</button>
+      <p class="version">${esc(textoVersion())}</p>
     </form>
   </div></div>`;
   const ver = app.querySelector('[data-ver]');
@@ -225,7 +227,7 @@ function renderLogin(msg = '') {
     try { await entrar(); } finally { entrando = false; }
   });
   async function entrar() {
-    const btn = f.querySelector('button'); const err = f.querySelector('.err');
+    const btn = f.querySelector('button[type=submit]'); const err = f.querySelector('.err');
     const u = f.usuario.value.trim().toLowerCase();
     const p = f.password.value;
     if (!u || !p) { err.textContent = 'Escribe usuario y contraseña.'; return; }
