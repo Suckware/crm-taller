@@ -95,7 +95,8 @@ export async function renderFicha(el, params) {
       <button type="button" class="btn pri" data-gp style="align-self:flex-start">Guardar condiciones</button></section>
       ${banco ? `<section class="card" data-b><h2>Datos bancarios</h2><p class="muted small" style="margin:0">Solo los ve y modifica el administrador.</p><div class="form">
         ${field('Titular', 'titular', banco.titular, 'text', 'maxlength="120"')}
-        ${field('IBAN', 'iban', banco.iban, 'text', 'maxlength="34" style="text-transform:uppercase" autocomplete="off"')}
+        <div class="field"><label for="f-iban">IBAN${banco.iban_oculto ? ` <span class="muted small">(guardado: ${esc(banco.iban_oculto)})</span>` : ''}</label><input id="f-iban" name="iban" type="text" value="" maxlength="34" style="text-transform:uppercase" autocomplete="off" placeholder="${attr(banco.iban_oculto ? 'Escribe uno nuevo solo para cambiarlo' : 'ES00 0000 0000 0000 0000 0000')}">
+          ${banco.iban_oculto ? '<button type="button" class="linkbtn small" data-quitar-iban style="align-self:flex-start">Quitar el IBAN</button>' : ''}<span class="muted small">Se guarda cifrado: después solo se ven los 4 primeros y 4 últimos caracteres.</span></div>
         ${field('BIC / SWIFT', 'bic', banco.bic, 'text', 'maxlength="11" style="text-transform:uppercase"')}
         ${field('Banco', 'banco', banco.banco, 'text', 'maxlength="80"')}
         ${field('Referencia del mandato SEPA', 'mandato_sepa', banco.mandato_sepa, 'text', `maxlength="35" placeholder="Ej.: SMS-${String(id).padStart(5, '0')}"`)}
@@ -116,9 +117,14 @@ export async function renderFicha(el, params) {
         const o = formData(T.querySelector('[data-b]'));
         if (o.iban) { o.iban = o.iban.replace(/\s+/g, '').toUpperCase(); if (!ibanValido(o.iban)) throw new Error('El IBAN no es válido'); }
         if (o.bic) { o.bic = o.bic.toUpperCase(); if (!/^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(o.bic)) throw new Error('El BIC no es válido'); }
+        if (!o.iban) delete o.iban; // vacío = se queda el que había
         ok(await sb.from('datos_bancarios').upsert({ cliente_id: id, ...o, updated_at: new Date().toISOString() }));
         toast('Datos bancarios guardados'); recargar();
       } catch (e) { fail(e); }
+    });
+    T.querySelector('[data-quitar-iban]')?.addEventListener('click', async () => {
+      if (!(await confirmar('¿Quitar el IBAN de este cliente? No se podrá domiciliar hasta que pongas otro.', 'Quitar IBAN'))) return;
+      try { ok(await sb.rpc('quitar_iban', { p_cliente: id })); toast('IBAN quitado'); recargar(); } catch (e) { fail(e); }
     });
   }
 
