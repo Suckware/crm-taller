@@ -10,6 +10,13 @@ const URL_APP: &str = "https://suckware.github.io/crm-taller/";
 // se ignora: así un enlace colado en una ficha no puede abrir nada peligroso.
 const ESQUEMAS_EXTERNOS: [&str; 6] = ["https", "http", "mailto", "tel", "sms", "whatsapp"];
 
+// Lo que la propia página carga por dentro y no es un enlace: el antibots
+// (Cloudflare Turnstile) y los marcos en blanco o internos del navegador.
+fn es_de_la_pagina(destino: &tauri::Url) -> bool {
+    matches!(destino.scheme(), "about" | "blob" | "data")
+        || (destino.scheme() == "https" && destino.host_str() == Some("challenges.cloudflare.com"))
+}
+
 fn abrir_fuera(destino: &tauri::Url) {
     if ESQUEMAS_EXTERNOS.contains(&destino.scheme()) {
         let _ = tauri_plugin_opener::open_url(destino.as_str(), None::<&str>);
@@ -32,7 +39,9 @@ fn main() {
                 // Enlaces fuera del taller (WhatsApp, correo, mapas…) se abren
                 // en el navegador o programa del equipo, no dentro de la app.
                 .on_navigation(|destino| {
-                    let propio = destino.as_str().starts_with(URL_APP);
+                    // También pasan por aquí los marcos de la página (el antibots de
+                    // Cloudflare va en uno): esos se cargan dentro, como en el navegador.
+                    let propio = destino.as_str().starts_with(URL_APP) || es_de_la_pagina(destino);
                     if !propio {
                         abrir_fuera(destino);
                     }
