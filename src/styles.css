@@ -576,3 +576,99 @@ body { position: relative; isolation: isolate; }
 /* Versión en uso (web y app instalada) */
 .login .version { margin: 6px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
 .me .version { font-size: 10.5px; color: #94A3B8; opacity: .85; }
+
+/* ===== Más color (21-dic): Felix veía las ventanas "muy sosas, muy blancas".
+   Todo sale de los dos colores de Configuración (--accent y --side), así que
+   si se cambian allí, cambia también esto. Colores sobrios, sin chillar. */
+:root {
+  --accent-ink: color-mix(in srgb, var(--accent) 78%, #000);
+  --accent-tint: color-mix(in srgb, var(--accent) 6%, #fff);
+  --accent-line: color-mix(in srgb, var(--accent) 22%, #E5E7EB);
+  --bg: color-mix(in srgb, var(--accent) 8%, #EDF0F5);
+  --glass: rgba(255,255,255,.86);
+  --glass-strong: rgba(255,255,255,.94);
+}
+html, body { background: var(--bg); }
+body::before {
+  background:
+    radial-gradient(48% 52% at 16% -8%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 70%),
+    radial-gradient(46% 50% at 104% 106%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+    radial-gradient(36% 40% at 60% 40%, color-mix(in srgb, var(--side) 6%, transparent), transparent 70%); }
+
+/* Menú lateral oscuro con el color de la marca */
+.side { background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 55%, var(--side)) 0%, var(--side) 75%); border-color: rgba(255,255,255,.08); box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--side) 70%, transparent); }
+.brand { color: #fff; }
+.brand span { color: rgba(255,255,255,.68); }
+.brand img { box-shadow: 0 0 0 3px rgba(255,255,255,.18); }
+.nav a { color: rgba(255,255,255,.78); }
+.nav a:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav a.on { background: #fff; color: var(--accent-ink); box-shadow: 0 10px 22px -12px rgba(0,0,0,.55); }
+.fijar { color: rgba(255,255,255,.6); }
+.fijar:hover { background: rgba(255,255,255,.1); color: #fff; }
+.me { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.14); color: #fff; }
+.me button { color: rgba(255,255,255,.78); }
+.me .small, .me .muted, .me small { color: rgba(255,255,255,.55) !important; }
+
+/* Pestañas: la activa con fondo de color */
+.tabs a, .tabs button { border-radius: 12px 12px 0 0; }
+.tabs a:hover, .tabs button:hover { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.tabs .on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* Tarjetas: blancas con un degradado suave del color arriba */
+.card { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, #fff) 0, #fff 64px); }
+.card.flat { background: #fff; }
+.card h2 { color: var(--accent-ink); }
+
+/* Cifras (resumen de reparación, facturación…): cada una con su color suave */
+.kpi { border: 0; border-left: 4px solid var(--k, var(--accent)); background: linear-gradient(135deg, color-mix(in srgb, var(--k, var(--accent)) 11%, #fff), #fff 75%); }
+.kpi .v { color: color-mix(in srgb, var(--k, var(--accent)) 70%, #111); }
+.kpis > .kpi:nth-child(5n+2) { --k: #2563EB; }
+.kpis > .kpi:nth-child(5n+3) { --k: #0F8A6A; }
+.kpis > .kpi:nth-child(5n+4) { --k: #C26A0A; }
+.kpis > .kpi:nth-child(5n+5) { --k: #6D4BC4; }
+
+/* Tablas: cabecera con color */
+th { background: var(--accent-tint); color: var(--accent-ink); border-bottom: 2px solid var(--accent-line); }
+th:first-child { border-top-left-radius: 10px; }
+th:last-child { border-top-right-radius: 10px; }
+tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--accent) 2.5%, transparent); }
+tr.click:hover td { background: color-mix(in srgb, var(--accent) 7%, #fff); }
+
+/* Agenda: cabecera de cada día con color, hoy en color lleno */
+.wday { padding: 0 10px 10px; overflow: hidden; background: #fff; }
+.wday h3 { margin: 0 -10px; padding: 10px 12px; background: var(--accent-tint); border-bottom: 1px solid var(--accent-line); color: var(--accent-ink); align-items: center; }
+.wday h3 a, .wday h3 button { color: inherit; }
+.wday.today h3 { background: var(--accent); color: #fff; border-bottom-color: var(--accent); }
+.wday.today { box-shadow: 0 14px 28px -18px var(--accent); }
+.cita { background: color-mix(in srgb, var(--c, var(--accent)) 9%, #fff); }
+
+/* Reparaciones (tablero): cada columna con su color de estado */
+.col { background: color-mix(in srgb, var(--k, var(--accent)) 7%, rgba(255,255,255,.6)); }
+.col h3 { margin: -10px -10px 2px; padding: 12px 14px; border-radius: 18px 18px 0 0; background: color-mix(in srgb, var(--k, var(--accent)) 14%, #fff); color: color-mix(in srgb, var(--k, var(--accent)) 75%, #111); }
+.board > .col:nth-child(6n+2) { --k: #2563EB; }
+.board > .col:nth-child(6n+3) { --k: #C26A0A; }
+.board > .col:nth-child(6n+4) { --k: #6D4BC4; }
+.board > .col:nth-child(6n+5) { --k: #0F8A6A; }
+.board > .col:nth-child(6n+6) { --k: #475569; }
+.rcard { background: #fff; border-left: 4px solid var(--k, var(--accent)); }
+
+/* Botones secundarios y campos con un toque del color */
+.btn:not(.pri):not(.wa) { border-color: var(--accent-line); }
+.btn:not(.pri):not(.wa):hover { background: var(--accent-tint); border-color: color-mix(in srgb, var(--accent) 45%, #fff); color: var(--accent-ink); }
+.field input:hover, .field select:hover, .field textarea:hover, .inp:hover { border-color: color-mix(in srgb, var(--accent) 35%, #D5DAE4); }
+.field label, .lbl { color: var(--accent-ink); }
+.search { border-color: var(--accent-line); }
+.cfg-grupos a.on { box-shadow: 0 8px 18px -12px var(--accent); }
+
+/* Móvil: barra de arriba con el color de la marca */
+@media (max-width: 720px) {
+  .topbar { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 60%, var(--side)), var(--side)); color: #fff; border-bottom: 0; }
+  .topbar a { color: #fff !important; }
+  .topbar button { border-color: rgba(255,255,255,.3); color: #fff; }
+  .bottomnav a.on { color: var(--accent-ink); }
+  .bottomnav a.on svg { background: color-mix(in srgb, var(--accent) 14%, #fff); }
+}
+@media print {
+  .card { background: #fff; }
+  th { background: none; }
+}
