@@ -36,6 +36,12 @@ fn main() {
                 .maximized(true)
                 // Mismo fondo que la pantalla de carga: sin destello blanco al abrir.
                 .background_color(tauri::webview::Color(241, 243, 249, 255))
+                // La web enseña qué versión de la app está instalada.
+                .initialization_script(concat!(
+                    "window.__SMS_APP__ = Object.freeze({ so: 'Windows', version: '",
+                    env!("CARGO_PKG_VERSION"),
+                    "' });"
+                ))
                 // Enlaces fuera del taller (WhatsApp, correo, mapas…) se abren
                 // en el navegador o programa del equipo, no dentro de la app.
                 .on_navigation(|destino| {

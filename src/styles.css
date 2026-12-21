@@ -572,3 +572,7 @@ body { position: relative; isolation: isolate; }
   .login form { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.96); }
 }
 .pn .cobrado b { white-space: nowrap; }
+
+/* Versión en uso (web y app instalada) */
+.login .version { margin: 6px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
+.me .version { font-size: 10.5px; color: #94A3B8; opacity: .85; }
