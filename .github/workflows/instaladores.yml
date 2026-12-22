@@ -44,9 +44,9 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $sig = Get-ChildItem src-tauri/target/release/bundle/nsis/*.sig
             if (-not $sig) { Write-Error "No se generó la firma"; exit 1 }
-            Write-Host "Firma de actualización generada: $($sig.Name)"
+            Write-Host "::notice title=Firma::Clave de actualizaciones correcta: instalador firmado ($($sig.Name))"
           } else {
-            Write-Host "Sin clave de firma: instalador sin firmar"
+            Write-Host "::warning title=Firma::Sin clave de firma: instalador sin firmar"
             npm run build
           }
       # Un único ejecutable, con nombre claro y la versión: "Instalar Gestion de Taller 1.2.1.exe".
