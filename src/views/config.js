@@ -116,8 +116,8 @@ export async function render(el, params) {
       <div class="form"><div class="field"><label for="ca">Color principal</label><input id="ca" type="color" value="${attr(acc)}" style="padding:4px"></div>
       <div class="field"><label for="cs">Color oscuro (tarjeta del día y entrada)</label><input id="cs" type="color" value="${attr(side)}" style="padding:4px"></div></div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img data-logo src="${logoUrl()}" alt="Logo actual" style="width:64px;height:64px;border-radius:50%;object-fit:cover">
-        <span class="grow"><b>Logo del taller</b><span class="muted small" style="display:block">Sale en el menú, la entrada, las facturas y la hoja de autorización. PNG, JPG o WEBP, hasta 5 MB; mejor cuadrado.</span></span>
-        <label class="btn" style="cursor:pointer">Cambiar logo<input type="file" accept="image/png,image/jpeg,image/webp" data-logo-file hidden></label>
+        <span class="grow"><b>Logo del taller</b><span class="muted small" style="display:block">Sale en el menú, la entrada, las facturas y la hoja de autorización. Sube la imagen tal cual (PNG, JPG, WEBP, GIF o BMP): se ajusta sola al tamaño y formato de cada sitio.</span></span>
+        <label class="btn" style="cursor:pointer">Cambiar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" data-logo-file hidden></label>
         ${cfg.logo_version ? '<button type="button" class="btn" data-logo-quitar>Volver al logo de serie</button>' : ''}</div>
       <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>
       ${window.__SMS_APP__?.icono ? `<section class="card" style="max-width:760px"><h2>Icono del escritorio</h2>
@@ -131,12 +131,12 @@ export async function render(el, params) {
       const f = e.target.files?.[0]; e.target.value = '';
       if (!f) return;
       try {
-        if (!/^image\/(png|jpeg|webp)$/.test(f.type)) throw new Error('El logo tiene que ser PNG, JPG o WEBP');
-        if (f.size > 5 * 1024 * 1024) throw new Error('El logo no puede pasar de 5 MB');
-        const img = await createImageBitmap(f);
+        if (!/^image\/(png|jpeg|webp|gif|bmp)$/.test(f.type)) throw new Error('El logo tiene que ser una imagen PNG, JPG, WEBP, GIF o BMP');
+        if (f.size > 30 * 1024 * 1024) throw new Error('La imagen es demasiado grande (más de 30 MB)');
+        const img = await createImageBitmap(f).catch(() => { throw new Error('No se ha podido leer la imagen'); });
         const L = 512, c = document.createElement('canvas'); c.width = L; c.height = L;
         const k = Math.min(L / img.width, L / img.height), w = img.width * k, h = img.height * k;
-        c.getContext('2d').drawImage(img, (L - w) / 2, (L - h) / 2, w, h);
+        const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (L - w) / 2, (L - h) / 2, w, h);
         const png = await new Promise((r) => c.toBlob(r, 'image/png'));
         ok(await sb.storage.from('marca').upload('logo.png', png, { upsert: true, contentType: 'image/png', cacheControl: '60' }));
         ok(await sb.from('config').update({ logo_version: String(Date.now()) }).eq('id', 1));
