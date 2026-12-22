@@ -74,7 +74,31 @@ $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
 $bmp.Save('capturas/7-escritorio.png', [System.Drawing.Imaging.ImageFormat]::Png)
 Start-Sleep -Seconds 5
-$lista = @()
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+function Escritorio($nombre) {
+  (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 3
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+  $bmp.Save("capturas/$nombre.png", [System.Drawing.Imaging.ImageFormat]::Png)
+}
+Escritorio '8-icono-executa'
+# Prueba del cambio de icono: el mismo script que lleva la app (main.rs, SCRIPT_ICONO).
+$rs = Get-Content src-tauri/src/main.rs -Raw -Encoding utf8
+$script = [regex]::Match($rs, 'const SCRIPT_ICONO: &str = r#"(?s)(.*?)"#;').Groups[1].Value
+$exeApp = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*Gesti*Taller*' -and $_.Name -ne 'uninstall.exe' } | Select-Object -First 1).FullName
+Write-Host "Ejecutable de la app: $exeApp"
+$probar = {
+  param($modo)
+  $s = $script.Replace('@EXE@', $exeApp.Replace("'", "''")).Replace('@CARPETA@', "$env:LOCALAPPDATA\app.sergiomotosport.taller\iconos").Replace('@MODO@', $modo).Replace('@LOGO@', 'https://suckware.github.io/crm-taller/logo.png')
+  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($s))
+  $p2 = Start-Process powershell.exe -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$enc -Wait -PassThru -WindowStyle Hidden
+  Write-Host "Cambio de icono ($modo): código $($p2.ExitCode)"
+  "Cambio de icono ($modo): codigo $($p2.ExitCode)"
+}
+$res = @()
+$res += & $probar 'taller'; Start-Sleep -Seconds 4; Escritorio '9-icono-taller'
+$res += & $probar 'executa'; Start-Sleep -Seconds 4; Escritorio '10-icono-executa-otra-vez'
+$lista = @() + $res
 $lista += Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Carpeta: $($_.FullName)" }
 $lista += Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Menu Inicio: $($_.FullName)" }
 $lista += Get-ChildItem "$env:USERPROFILE\Desktop" | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Escritorio: $($_.FullName)" }

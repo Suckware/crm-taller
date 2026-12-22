@@ -46,6 +46,11 @@ Se generan solos en cada PR que toque `apps/` y también a mano con
   Windows 8, así que esta app no se puede garantizar ahí. En esos equipos se
   instala desde el navegador: abrir la web en Chrome o Edge › menú ›
   "Instalar SMS Taller" (es la misma app como ventana propia).
+- Icono: al instalar, el de Executa (`src-tauri/instalador/executa.png`; los
+  iconos se rehacen con `npm run iconos`). En Configuración › Apariencia, solo
+  dentro de la app de Windows, se puede poner el logo del taller como icono del
+  escritorio y del menú Inicio, o volver al de Executa. La web lo pide con un
+  enlace `gestiontaller://icono/taller|executa` que la app intercepta.
 - Descargas (Excel/CSV del registro, fichero SEPA de remesas, plantillas del
   importador): se guardan en la carpeta **Descargas** y se abre el Explorador
   con el archivo marcado. Solo se aceptan las que genera la propia web.

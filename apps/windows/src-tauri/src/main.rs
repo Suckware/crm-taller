@@ -45,6 +45,94 @@ fn nombre_libre(destino: &std::path::Path) -> std::path::PathBuf {
         .unwrap_or_else(|| destino.to_path_buf())
 }
 
+// Icono del escritorio y del menú Inicio. Al instalar es el de Executa (el de la
+// propia app). Desde Configuración › Apariencia se puede poner el logo del taller
+// (el mismo que enseña la web) o volver al de Executa. La web lo pide con un enlace
+// "gestiontaller://icono/taller" o "gestiontaller://icono/executa": no hay ningún
+// otro canal entre la web y el equipo, y no admite parámetros.
+const ESQUEMA_PROPIO: &str = "gestiontaller";
+
+const SCRIPT_ICONO: &str = r#"
+$ErrorActionPreference = 'Stop'
+$exe = '@EXE@'; $carpeta = '@CARPETA@'; $modo = '@MODO@'
+if ($modo -eq 'taller') {
+  Add-Type -AssemblyName System.Drawing
+  $datos = (New-Object System.Net.WebClient).DownloadData('@LOGO@')
+  $origen = [System.Drawing.Image]::FromStream((New-Object IO.MemoryStream(, $datos)))
+  $bmp = New-Object System.Drawing.Bitmap 256, 256
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.InterpolationMode = 'HighQualityBicubic'; $g.Clear([System.Drawing.Color]::Transparent)
+  $g.DrawImage($origen, 0, 0, 256, 256); $g.Dispose()
+  $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $png = $ms.ToArray()
+  New-Item -ItemType Directory -Force $carpeta | Out-Null
+  Get-ChildItem -LiteralPath $carpeta -Filter 'taller-*.ico' | Remove-Item -Force -ErrorAction SilentlyContinue
+  # Nombre nuevo cada vez: Windows guarda los iconos en caché por ruta.
+  $ico = Join-Path $carpeta ('taller-' + [DateTime]::Now.ToString('yyyyMMddHHmmss') + '.ico')
+  $w = New-Object IO.BinaryWriter([IO.File]::Create($ico))
+  $w.Write([UInt16]0); $w.Write([UInt16]1); $w.Write([UInt16]1)
+  $w.Write([Byte]0); $w.Write([Byte]0); $w.Write([Byte]0); $w.Write([Byte]0)
+  $w.Write([UInt16]1); $w.Write([UInt16]32); $w.Write([UInt32]$png.Length); $w.Write([UInt32]22)
+  $w.Write($png); $w.Close()
+  $icono = "$ico,0"
+} else { $icono = "$exe,0" }
+$sh = New-Object -ComObject WScript.Shell
+$accesos = @()
+$accesos += Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue
+$accesos += Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Programs')) -Filter *.lnk -Recurse -ErrorAction SilentlyContinue
+$n = 0
+foreach ($a in $accesos) {
+  $l = $sh.CreateShortcut($a.FullName)
+  if ($l.TargetPath -ieq $exe) { $l.IconLocation = $icono; $l.Save(); $n++ }
+}
+try { Start-Process ie4uinit.exe -ArgumentList '-show' -WindowStyle Hidden } catch { }
+if ($n -eq 0) { exit 3 }
+"#;
+
+fn base64(datos: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(datos.len().div_ceil(3) * 4);
+    for c in datos.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                s.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+// Cambia el icono y avisa a la web con el evento "sms-icono" (ok: true/false).
+fn cambiar_icono(app: tauri::AppHandle, modo: &'static str) {
+    use tauri::Manager;
+    std::thread::spawn(move || {
+        let comillas = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
+        let exe = std::env::current_exe().map(|p| comillas(&p)).unwrap_or_default();
+        let carpeta = app.path().app_local_data_dir().map(|p| comillas(&p.join("iconos"))).unwrap_or_default();
+        let script = SCRIPT_ICONO
+            .replace("@EXE@", &exe)
+            .replace("@CARPETA@", &carpeta)
+            .replace("@MODO@", modo)
+            .replace("@LOGO@", &format!("{URL_APP}logo.png"));
+        let utf16: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let mut orden = std::process::Command::new("powershell.exe");
+        orden.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &base64(&utf16)]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            orden.creation_flags(0x0800_0000); // sin ventana de consola
+        }
+        let ok = orden.status().map(|s| s.success()).unwrap_or(false);
+        if let Some(v) = app.get_webview_window("principal") {
+            let _ = v.eval(format!(
+                "window.dispatchEvent(new CustomEvent('sms-icono', {{ detail: {{ ok: {ok}, modo: '{modo}' }} }}))"
+            ));
+        }
+    });
+}
+
 fn abrir_fuera(destino: &tauri::Url) {
     if ESQUEMAS_EXTERNOS.contains(&destino.scheme()) {
         let _ = tauri_plugin_opener::open_url(destino.as_str(), None::<&str>);
@@ -57,6 +145,7 @@ fn main() {
         .setup(|app| {
             use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
             let url: tauri::Url = URL_APP.parse().expect("URL válida");
+            let app_icono = app.handle().clone();
             WebviewWindowBuilder::new(app, "principal", WebviewUrl::External(url))
                 .title("Sergio Moto Sport · Taller")
                 .inner_size(1366.0, 860.0)
@@ -68,11 +157,21 @@ fn main() {
                 .initialization_script(concat!(
                     "window.__SMS_APP__ = Object.freeze({ so: 'Windows', version: '",
                     env!("CARGO_PKG_VERSION"),
-                    "' });"
+                    "', icono: true });"
                 ))
                 // Enlaces fuera del taller (WhatsApp, correo, mapas…) se abren
                 // en el navegador o programa del equipo, no dentro de la app.
-                .on_navigation(|destino| {
+                .on_navigation(move |destino| {
+                    if destino.scheme() == ESQUEMA_PROPIO {
+                        if destino.host_str() == Some("icono") {
+                            match destino.path() {
+                                "/taller" => cambiar_icono(app_icono.clone(), "taller"),
+                                "/executa" => cambiar_icono(app_icono.clone(), "executa"),
+                                _ => {}
+                            }
+                        }
+                        return false;
+                    }
                     // También pasan por aquí los marcos de la página (el antibots de
                     // Cloudflare va en uno): esos se cargan dentro, como en el navegador.
                     let propio = destino.as_str().starts_with(URL_APP) || es_de_la_pagina(destino);

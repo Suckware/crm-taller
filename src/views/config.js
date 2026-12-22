@@ -116,7 +116,12 @@ export async function render(el, params) {
       <div class="form"><div class="field"><label for="ca">Color principal</label><input id="ca" type="color" value="${attr(acc)}" style="padding:4px"></div>
       <div class="field"><label for="cs">Color oscuro (tarjeta del día y entrada)</label><input id="cs" type="color" value="${attr(side)}" style="padding:4px"></div></div>
       <div style="display:flex;gap:12px;align-items:center"><img src="./logo.png" alt="Logo actual" style="width:64px;height:64px;border-radius:50%"><span class="muted small">Logo del taller (Sergio Moto Sport)</span></div>
-      <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>`;
+      <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>
+      ${window.__SMS_APP__?.icono ? `<section class="card" style="max-width:760px"><h2>Icono del escritorio</h2>
+      <p class="muted" style="margin:0">Solo en este ordenador. Cambia el icono de la app en el escritorio y en el menú Inicio.</p>
+      <div style="display:flex;gap:12px;align-items:center"><img src="./logo.png" alt="" style="width:48px;height:48px;border-radius:50%"><span class="small">Logo del taller</span></div>
+      <div class="actions"><a class="btn pri" href="gestiontaller://icono/taller" data-ico>Usar el logo del taller como icono</a><a class="btn" href="gestiontaller://icono/executa" data-ico>Volver al icono de Executa</a></div></section>` : ''}`;
+    T.querySelectorAll('[data-ico]').forEach((a) => a.addEventListener('click', () => toast('Cambiando el icono…')));
     const prev = () => aplicarTema({ color_acento: acc, color_lateral: side });
     T.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { const t = TEMAS.find((x) => x[0] === b.dataset.t); acc = t[1]; side = t[2]; T.querySelector('#ca').value = acc; T.querySelector('#cs').value = side; T.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', s === b)); prev(); }));
     T.querySelector('#ca').addEventListener('input', (e) => { acc = e.target.value; prev(); });

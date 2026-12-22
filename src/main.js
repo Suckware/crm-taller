@@ -171,6 +171,11 @@ async function route() {
   window.scrollTo(0, 0);
 }
 // Se guarda la pantalla anterior para los botones "Volver"
+// La app de Windows avisa cuando termina de cambiar el icono del escritorio.
+window.addEventListener('sms-icono', (e) => {
+  const d = e.detail || {};
+  toast(d.ok ? (d.modo === 'taller' ? 'Icono cambiado al logo del taller' : 'Icono de Executa recuperado') : 'No se pudo cambiar el icono del escritorio', !d.ok);
+});
 window.addEventListener('hashchange', (e) => { try { state.anterior = new URL(e.oldURL).hash || '#/'; } catch { state.anterior = null; } route(); });
 let lastDesk = window.matchMedia(ESCRITORIO_MQ).matches;
 window.addEventListener('resize', () => {
