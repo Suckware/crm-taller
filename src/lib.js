@@ -91,7 +91,10 @@ export const udAbr = (p) => (UNIDADES[p?.unidad] || UNIDADES.unidad)[2];
 export const udNombre = (p, n = 2) => (UNIDADES[p?.unidad] || UNIDADES.unidad)[Number(n) === 1 ? 0 : 1];
 export const stockBajo = (p) => esInventariable(p) && p.stock <= p.stock_minimo;
 export const numES = (n) => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 3 });
-export const esEscritorio = () => window.matchMedia('(min-width: 1101px)').matches;
+// Ordenador: pantallas anchas, o desde 1000 px si se usa con ratón (portátiles y monitores de 1024x768).
+// Las tabletas (pantalla táctil) siguen sin facturar.
+export const ESCRITORIO_MQ = '(min-width: 1101px), (min-width: 1000px) and (hover: hover) and (pointer: fine)';
+export const esEscritorio = () => window.matchMedia(ESCRITORIO_MQ).matches;
 export const puedeFacturar = () => esOficina() && esEscritorio() && puedeVentana('fact');
 export const nombreTecnico = (id) => state.perfiles.find((p) => p.id === id)?.nombre || 'Sin asignar';
 export const colorTecnico = (id) => state.perfiles.find((p) => p.id === id)?.color || '#1F3A6E';
@@ -118,17 +121,29 @@ export function ok(res) { if (res.error) throw res.error; return res.data; }
 export function modal(title, bodyHtml, { okText = 'Guardar', onOk, wide = false, cancelText = 'Cancelar', cls = '' } = {}) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal${cls ? ` ${attr(cls)}` : ''}" role="dialog" aria-modal="true" aria-label="${attr(title)}" style="${wide ? 'max-width:860px' : ''}">
-    <h2>${esc(title)}</h2><div class="mbody">${bodyHtml}</div>
+  // Cabecera fija con "Volver" siempre a la vista (arriba a la derecha) y pie fijo con los botones:
+  // solo se desplaza el contenido, y en el móvil no hay que bajar hasta el final para salir.
+  bg.innerHTML = `<div class="modal${cls ? ` ${attr(cls)}` : ''}" role="dialog" aria-modal="true" aria-label="${attr(title)}">
+    <div class="mhead"><h2>${esc(title)}</h2><button type="button" class="btn sm volver" data-x aria-label="Volver sin guardar">← Volver</button></div>
+    <div class="mbody">${bodyHtml}</div>
     <div class="foot"><button type="button" class="btn" data-x>${esc(cancelText)}</button>${onOk ? `<button type="button" class="btn pri" data-ok>${esc(okText)}</button>` : ''}</div></div>`;
-  const close = () => bg.remove();
+  // Las ventanas con formulario ocupan todo el ancho de la pantalla, con varias columnas, para no tener que desplazarse
+  const md = bg.querySelector('.modal');
+  const nCampos = md.querySelectorAll('.mbody .field, .mbody .check').length;
+  if (wide || nCampos >= 6) md.classList.add('ancha');
+  if (nCampos >= 18) md.classList.add('muy-ancha');
+  // Las notas van de dos en dos; si queda una sola en su fila, ocupa todo el ancho
+  md.querySelectorAll('.form').forEach((f) => { const n = [...f.children].filter((x) => x.matches('.field.full') && x.querySelector(':scope > textarea')); if (n.length % 2) n[n.length - 1].classList.add('nota-sola'); });
+  const close = () => { bg.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = (e) => { if (e.key === 'Escape' && bg === [...document.querySelectorAll('.modal-bg')].pop()) close(); };
+  document.addEventListener('keydown', esc_);
   bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-x]')) close(); });
   bg.querySelector('[data-ok]')?.addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try { const r = await onOk(bg); if (r !== false) close(); } catch (err) { fail(err); } finally { b.disabled = false; }
   });
   document.body.appendChild(bg);
-  bg.querySelector('input,select,textarea')?.focus();
+  bg.querySelector('.mbody :is(input,select,textarea)')?.focus();
   return bg;
 }
 export function confirmar(texto, okText = 'Sí, continuar') {
