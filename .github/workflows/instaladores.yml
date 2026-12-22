@@ -15,6 +15,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    # Solo para dejar las capturas del instalador en la rama del propio PR.
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: apps/windows
@@ -53,6 +56,26 @@ jobs:
           name: Capturas-instalador
           path: apps/windows/capturas/*.png
           if-no-files-found: ignore
+      # Copia de las capturas en la rama del PR (carpeta capturas-ci/), para verlas
+      # sin descargar el zip. Se borran antes de publicar. Nunca en PRs de otros repos.
+      - name: Guardar capturas en la rama del PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        shell: pwsh
+        env:
+          RAMA: ${{ github.head_ref }}
+        run: |
+          if (-not (Test-Path capturas)) { exit 0 }
+          Copy-Item -Recurse capturas $env:RUNNER_TEMP/capturas
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin "refs/heads/$env:RAMA"
+          git checkout -f FETCH_HEAD
+          New-Item -ItemType Directory -Force ../../capturas-ci | Out-Null
+          Copy-Item $env:RUNNER_TEMP/capturas/*.png ../../capturas-ci/
+          git add ../../capturas-ci
+          git commit -m "Capturas del instalador (Actions)"
+          git push origin "HEAD:refs/heads/$env:RAMA"
 
   android:
     runs-on: ubuntu-latest
