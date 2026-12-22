@@ -1,6 +1,6 @@
 [package]
 name = "sms-taller"
-version = "1.3.1"
+version = "1.4.0"
 description = "Sergio Moto Sport · Taller"
 edition = "2021"
 
@@ -8,8 +8,11 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde_json = "1"
 tauri = { version = "2.12", features = [] }
 tauri-plugin-opener = "2"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
+tokio = { version = "1", features = ["time"] }
 
 [profile.release]
 strip = true
