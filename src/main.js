@@ -21,7 +21,6 @@ import * as clientes from './views/clientes.js';
 import * as almacen from './views/almacen.js';
 import * as facturacion from './views/facturacion.js';
 import * as config from './views/config.js';
-import * as registro from './views/registro.js';
 import { textoVersion } from './version.js';
 
 const app = document.getElementById('app');
@@ -46,7 +45,6 @@ const ROUTES = [
   [/^\/facturacion$/, facturacion.render, 'fact'],
   [/^\/factura\/(\d+)$/, facturacion.renderFactura, 'fact'],
   [/^\/config$/, config.render, 'config'],
-  [/^\/registro$/, registro.render, 'registro'],
 ];
 
 function navItems() {
@@ -58,7 +56,6 @@ function navItems() {
     ['#/almacen', 'almacen', 'Almacén', I.almacen],
   ];
   if (puedeFacturar()) items.push(['#/facturacion', 'fact', 'Facturación', I.fact]);
-  if (esAdmin()) items.push(['#/registro', 'registro', 'Registro de cambios', I.registro]);
   items.push(['#/config', 'config', 'Configuración', I.config]);
   return items.filter(([, k]) => permitido(k));
 }
@@ -154,11 +151,12 @@ async function route() {
   if (!state.perfil) return;
   document.querySelectorAll('.modal-bg').forEach((m) => m.remove()); // al cambiar de pantalla se cierran las ventanas abiertas
   const { path, params } = parseHash();
+  // El registro de cambios ahora es una pestaña de Configuración: los enlaces antiguos llevan allí
+  if (path === '/registro') { location.replace('#/config?' + new URLSearchParams({ t: 'registro', ...(params.t ? { r: params.t } : {}) })); return; }
   const hit = ROUTES.find(([re]) => re.test(path));
   if (!hit) { location.hash = '#/'; return; }
   const [re, fn, active] = hit;
   if (active === 'fact' && !puedeFacturar()) { location.hash = '#/'; return; }
-  if (active === 'registro' && !esAdmin()) { location.hash = '#/'; return; }
   if (!permitido(active)) { location.hash = '#/'; return; }
   const m = path.match(re);
   const view = shell(active);
