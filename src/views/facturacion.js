@@ -1,5 +1,6 @@
 import { logoUrl, sb, state, esc, attr, ok, money, fdate, modal, toast, fail, opt, confirmar, formData, field, esAdmin, today, isoDay, PERIODOS, finPeriodo, ultimoCorte, volverA, botonVolver } from '../lib.js';
 import { I } from '../icons.js';
+import { imprimir } from '../imprimir.js';
 import { renderRemesas } from './remesas.js';
 
 const chipF = (e) => `<span class="chip ${e === 'cobrada' ? 'ok' : e === 'anulada' ? 'bad' : e === 'emitida' ? 'info' : 'warn'}">${esc({ cobrada: 'Cobrada', anulada: 'Anulada', pendiente: 'Pendiente de cobro', emitida: 'Rectificativa' }[e])}</span>`;
@@ -137,7 +138,7 @@ export async function renderFactura(el, params) {
     <p class="small muted" style="margin:0">${esc(cfg.pie_factura || '')}</p>
   </article>`;
 
-  el.querySelector('[data-print]').addEventListener('click', () => window.print());
+  el.querySelector('[data-print]').addEventListener('click', () => imprimir(el.querySelector('.invoice'), `${titulo} ${f.numero}`));
   el.querySelector('#fi-imp')?.addEventListener('change', async (e) => {
     const i = state.impuestos.find((x) => x.id == e.target.value);
     try { ok(await sb.from('facturas').update({ impuesto_nombre: i.nombre, impuesto_pct: i.porcentaje }).eq('id', id)); ok(await sb.rpc('recalcular_factura', { p_factura: id })); toast('Impuesto cambiado'); recargar(); } catch (err) { fail(err); }

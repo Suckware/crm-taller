@@ -324,6 +324,39 @@ fn pedido_actualizacion(app: &tauri::AppHandle, que: &str) {
     }
 }
 
+// Ventana «Imprimir» que pide la web (src/imprimir.js). Va encima del programa
+// (ventana hija de la principal) y dentro solo se ve la hoja y la vista previa de
+// Windows. No puede ir a ninguna página ni abrir otras ventanas: su contenido lo
+// escribe la propia web del taller, que es quien la abre.
+fn ventana_imprimir(
+    app: &tauri::AppHandle,
+    opciones: tauri::webview::NewWindowFeatures,
+) -> Option<tauri::WebviewWindow> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use tauri::Manager;
+    static CONTADOR: AtomicU32 = AtomicU32::new(0);
+    let etiqueta = format!("imprimir-{}", CONTADOR.fetch_add(1, Ordering::Relaxed));
+    let mut b = tauri::WebviewWindowBuilder::new(app, etiqueta, tauri::WebviewUrl::External("about:blank".parse().ok()?))
+        .window_features(opciones)
+        .title("Imprimir")
+        .on_document_title_changed(|ventana, titulo| {
+            let titulo = titulo.trim();
+            if !titulo.is_empty() && titulo.chars().count() <= 120 {
+                let _ = ventana.set_title(titulo);
+            }
+        })
+        .min_inner_size(600.0, 500.0)
+        .focused(true)
+        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .on_navigation(|destino| matches!(destino.scheme(), "about" | "data" | "blob"))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_download(|_, _| false);
+    if let Some(principal) = app.get_webview_window("principal") {
+        b = b.parent(&principal).ok()?;
+    }
+    b.build().ok()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -342,6 +375,7 @@ fn main() {
                     tokio::time::sleep(CADA_CUANTO).await;
                 }
             });
+            let app_imprimir = app.handle().clone();
             WebviewWindowBuilder::new(app, "principal", WebviewUrl::External(url))
                 .title("Gestión de Taller")
                 // Luego el título sigue al de la web: "<nombre comercial> · Gestión de Taller".
@@ -360,7 +394,7 @@ fn main() {
                 .initialization_script(concat!(
                     "window.__SMS_APP__ = Object.freeze({ so: 'Windows', version: '",
                     env!("CARGO_PKG_VERSION"),
-                    "', icono: true, actualiza: true });"
+                    "', icono: true, imprimir: true, actualiza: true });"
                 ))
                 // Enlaces fuera del taller (WhatsApp, correo, mapas…) se abren
                 // en el navegador o programa del equipo, no dentro de la app.
@@ -410,8 +444,16 @@ fn main() {
                     }
                     _ => true,
                 })
-                // Los enlaces que abren otra ventana (target="_blank") también.
-                .on_new_window(|destino, _| {
+                // Imprimir: la web abre una ventana en blanco (about:blank) y escribe en ella
+                // solo la hoja. Esa ventana es propia, con su X: cerrarla no cierra el programa.
+                // Los enlaces que abren otra ventana (target="_blank") van fuera, como antes.
+                .on_new_window(move |destino, opciones| {
+                    if destino.as_str() == "about:blank" {
+                        if let Some(ventana) = ventana_imprimir(&app_imprimir, opciones) {
+                            return tauri::webview::NewWindowResponse::Create { window: ventana };
+                        }
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
                     abrir_fuera(&destino);
                     tauri::webview::NewWindowResponse::Deny
                 })

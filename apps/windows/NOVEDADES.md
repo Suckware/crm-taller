@@ -1,2 +1,3 @@
 - La app se actualiza sola: descarga las versiones nuevas sin molestar y las instala al cerrarla
 - Botón «Buscar actualizaciones» en el menú, debajo del usuario
+- Imprimir saca solo la hoja, en una ventana propia que se cierra sin cerrar el programa

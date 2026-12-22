@@ -419,6 +419,12 @@ tr.grupo-cli td { background: var(--accent-soft); }
   body, .main { background: #fff; padding: 0; }
   .invoice, .card { border: 0; box-shadow: none; padding: 0; }
   .print-area { display: block !important; }
+  /* Botón «Imprimir» de una hoja (src/imprimir.js): sale solo esa hoja, sin la
+     cabecera de la pantalla, las pestañas, «Volver» ni el estado. */
+  body.imprimir-solo .main :not(.se-imprime, .se-imprime *, :has(.se-imprime)) { display: none !important; }
+  body.imprimir-solo .se-imprime { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+  body.imprimir-solo .main :has(.se-imprime) { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: none !important; }
+  body.imprimir-solo .main::before, body.imprimir-solo .main::after, body.imprimir-solo .main :has(.se-imprime)::before, body.imprimir-solo .main :has(.se-imprime)::after { display: none !important; }
 }
 
 /* Avisos (notas del cliente, ITV, revisión) */
