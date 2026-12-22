@@ -15,7 +15,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    # Solo para dejar las capturas del instalador en la rama del propio PR.
+    # Solo para dejar las capturas del instalador en la rama (al lanzarlo a mano).
     permissions:
       contents: write
     defaults:
@@ -57,13 +57,14 @@ jobs:
           path: apps/windows/capturas/*.png
           if-no-files-found: ignore
       # Copia de las capturas en la rama del PR (carpeta capturas-ci/), para verlas
-      # sin descargar el zip. Se borran antes de publicar. Nunca en PRs de otros repos.
-      - name: Guardar capturas en la rama del PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      # sin descargar el zip. Solo al lanzarlo a mano ("Run workflow") en una rama
+      # que no sea main; se borran antes de publicar.
+      - name: Guardar capturas en la rama
+        if: github.event_name == 'workflow_dispatch' && github.ref_name != 'main'
         continue-on-error: true
         shell: pwsh
         env:
-          RAMA: ${{ github.head_ref }}
+          RAMA: ${{ github.ref_name }}
         run: |
           if (-not (Test-Path capturas)) { exit 0 }
           Copy-Item -Recurse capturas $env:RUNNER_TEMP/capturas
