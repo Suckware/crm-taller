@@ -1,6 +1,7 @@
 import { logoUrl, sb, state, esc, attr, ok, money, fdate, modal, toast, fail, opt, confirmar, formData, field, esAdmin, today, isoDay, PERIODOS, finPeriodo, ultimoCorte, volverA, botonVolver } from '../lib.js';
 import { I } from '../icons.js';
 import { renderRemesas } from './remesas.js';
+import { campoFecha, leerFecha, avisoOrden } from '../fechaFactura.js';
 
 const chipF = (e) => `<span class="chip ${e === 'cobrada' ? 'ok' : e === 'anulada' ? 'bad' : e === 'emitida' ? 'info' : 'warn'}">${esc({ cobrada: 'Cobrada', anulada: 'Anulada', pendiente: 'Pendiente de cobro', emitida: 'Rectificativa' }[e])}</span>`;
 
@@ -242,6 +243,7 @@ async function renderPendientes(T, params) {
       <tr data-vacio style="display:none"><td colspan="6" class="empty">Nada pendiente con estos filtros</td></tr>
       ${R.length ? '' : '<tr><td colspan="6" class="empty">No hay órdenes pendientes de facturar</td></tr>'}</tbody></table></div>
     <div class="actions" style="align-items:flex-end">
+      ${campoFecha('pf-fecha')}
       <div class="field" style="min-width:200px"><label for="pf-imp">Impuesto</label><select id="pf-imp" class="inp">${state.impuestos.filter((i) => i.activo).map((i) => opt(i.id, `${i.nombre} ${Number(i.porcentaje).toLocaleString('es-ES')} %`, imp?.id)).join('')}</select></div>
       <button type="button" class="btn pri" data-gen></button><span class="small muted">La base no incluye el descuento del cliente; se aplica en la factura.</span>
     </div>
@@ -293,16 +295,22 @@ async function renderPendientes(T, params) {
   F.querySelector('[data-limpiar]').addEventListener('click', () => { F.querySelectorAll('input,select').forEach((x) => { x.value = ''; }); aplicar(); });
   aplicar();
 
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
+    let fecha;
+    try { fecha = leerFecha(T.querySelector('#pf-fecha')); } catch (e) { fail(e); return; }
+    btn.disabled = true;
+    const aviso = await avisoOrden(fecha);
+    btn.disabled = false;
     const O = marcadas();
     const n = new Set(O.map((o) => `${o.cliente_id}|${mesDe(o.dia_fin)}`)).size;
     const clientes = new Set(O.map((o) => o.cliente_id)).size;
     const impSel = state.impuestos.find((i) => i.id == T.querySelector('#pf-imp').value);
-    modal('Generar facturas', `<p style="margin:0">Se van a emitir <b>${n} ${n === 1 ? 'factura' : 'facturas'}</b> con fecha de hoy (${fdate(hoy)}) para ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}, con <b>${O.length} ${O.length === 1 ? 'orden' : 'órdenes'}</b>. Impuesto: ${esc(impSel ? `${impSel.nombre} ${Number(impSel.porcentaje).toLocaleString('es-ES')} %` : '')}.</p>
+    modal('Generar facturas', `<p style="margin:0">Se van a emitir <b>${n} ${n === 1 ? 'factura' : 'facturas'}</b> con fecha <b>${fdate(fecha)}</b>${fecha === hoy ? ' (hoy)' : ''} para ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}, con <b>${O.length} ${O.length === 1 ? 'orden' : 'órdenes'}</b>. Impuesto: ${esc(impSel ? `${impSel.nombre} ${Number(impSel.porcentaje).toLocaleString('es-ES')} %` : '')}.</p>
+      ${aviso ? `<p class="aviso" style="margin:0"><b>Aviso:</b> ${esc(aviso)}</p>` : ''}
       <p class="muted small" style="margin:0">Las facturas emitidas no se borran: si hay un error, se anulan con una rectificativa y las órdenes vuelven aquí.</p>`, {
-      okText: 'Emitir facturas',
+      okText: aviso ? 'Emitir igualmente' : 'Emitir facturas',
       onOk: async () => {
-        const ids = ok(await sb.rpc('facturar_albaranes', { p_reparaciones: O.map((o) => o.id), p_impuesto: Number(T.querySelector('#pf-imp').value) }));
+        const ids = ok(await sb.rpc('facturar_albaranes', { p_reparaciones: O.map((o) => o.id), p_impuesto: Number(T.querySelector('#pf-imp').value), p_fecha: fecha }));
         toast(`${ids.length} ${ids.length === 1 ? 'factura emitida' : 'facturas emitidas'}`);
         location.hash = ids.length === 1 ? `#/factura/${ids[0]}` : '#/facturacion?t=facturas&e=pendiente';
       },

@@ -2,6 +2,7 @@ import { logoUrl, sb, state, esc, attr, ok, money, fdate, fdt, today, chip, ESTA
 import { CONDICIONES_DEF, firmaPad } from './recepcion.js';
 import { I } from '../icons.js';
 import { avisoNotas, alertasVehiculo, buscadorPiezas } from './comun.js';
+import { campoFecha, leerFecha, avisoOrden } from '../fechaFactura.js';
 
 const firmaOk = (f) => typeof f === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(f);
 
@@ -222,14 +223,17 @@ export async function render(el, params) {
       : `<section class="card"><h2>Facturar esta reparación</h2>
         ${r.clientes?.periodo_facturacion && r.clientes.periodo_facturacion !== 'inmediata' ? `<p class="aviso" style="margin:0">Este cliente se factura <b>${esc(PERIODOS[r.clientes.periodo_facturacion])}</b>. Si no la facturas ahora, la orden queda como albarán y entra sola en su factura del periodo (Facturación › Pendientes de facturar).</p>` : ''}
         <p class="muted" style="margin:0">Se creará la factura con ${horas.length} líneas de mano de obra y ${piezas.length} de piezas. Base: <b>${money(totPiezas + totHoras)}</b>.</p>
-        <div class="field" style="max-width:320px"><label for="f-imp">Impuesto</label><select id="f-imp" class="inp">${state.impuestos.filter((i) => i.activo).map((i) => opt(i.id, `${i.nombre} ${Number(i.porcentaje).toLocaleString('es-ES')} %`, def?.id)).join('')}</select></div>
+        <div class="actions" style="align-items:flex-end;justify-content:flex-start">${campoFecha('f-fecha')}<div class="field" style="min-width:200px;max-width:320px"><label for="f-imp">Impuesto</label><select id="f-imp" class="inp">${state.impuestos.filter((i) => i.activo).map((i) => opt(i.id, `${i.nombre} ${Number(i.porcentaje).toLocaleString('es-ES')} %`, def?.id)).join('')}</select></div></div>
         <button type="button" class="btn pri" data-fact style="align-self:flex-start" ${totPiezas + totHoras <= 0 ? 'disabled' : ''}>Crear factura</button>
         ${totPiezas + totHoras <= 0 ? '<p class="muted small" style="margin:0">Añade piezas u horas antes de facturar.</p>' : ''}</section>`;
     T.querySelector('[data-fact]')?.addEventListener('click', async (e) => {
       const b = e.currentTarget; // tras un await, e.currentTarget ya no existe
       b.disabled = true;
       try {
-        const fid = ok(await sb.rpc('facturar_reparacion', { p_reparacion: id, p_impuesto: Number(T.querySelector('#f-imp').value) }));
+        const fecha = leerFecha(T.querySelector('#f-fecha'));
+        const aviso = await avisoOrden(fecha);
+        if (aviso && !(await confirmar(`${aviso} ¿Quieres emitirla igualmente?`, 'Sí, emitir con esta fecha'))) { b.disabled = false; return; }
+        const fid = ok(await sb.rpc('facturar_reparacion', { p_reparacion: id, p_impuesto: Number(T.querySelector('#f-imp').value), p_fecha: fecha }));
         toast('Factura creada'); location.hash = `#/factura/${fid}`;
       } catch (err) { fail(err); b.disabled = false; }
     });
