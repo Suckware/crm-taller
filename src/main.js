@@ -5,7 +5,7 @@ import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
-import { sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate } from './lib.js';
+import { sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate, ESCRITORIO_MQ } from './lib.js';
 import { I } from './icons.js';
 import { montarCaptcha, MENSAJE_CAPTCHA } from './captcha.js';
 import { vigilarInactividad, marcarActividad, caducada } from './inactividad.js';
@@ -21,7 +21,6 @@ import * as clientes from './views/clientes.js';
 import * as almacen from './views/almacen.js';
 import * as facturacion from './views/facturacion.js';
 import * as config from './views/config.js';
-import * as registro from './views/registro.js';
 import { textoVersion } from './version.js';
 
 const app = document.getElementById('app');
@@ -46,7 +45,6 @@ const ROUTES = [
   [/^\/facturacion$/, facturacion.render, 'fact'],
   [/^\/factura\/(\d+)$/, facturacion.renderFactura, 'fact'],
   [/^\/config$/, config.render, 'config'],
-  [/^\/registro$/, registro.render, 'registro'],
 ];
 
 function navItems() {
@@ -58,7 +56,6 @@ function navItems() {
     ['#/almacen', 'almacen', 'Almacén', I.almacen],
   ];
   if (puedeFacturar()) items.push(['#/facturacion', 'fact', 'Facturación', I.fact]);
-  if (esAdmin()) items.push(['#/registro', 'registro', 'Registro de cambios', I.registro]);
   items.push(['#/config', 'config', 'Configuración', I.config]);
   return items.filter(([, k]) => permitido(k));
 }
@@ -97,10 +94,14 @@ function menuPlegable() {
   const shellEl = app.querySelector('.shell'); const side = app.querySelector('.side');
   if (!shellEl || !side) return;
   const tactil = () => !window.matchMedia('(hover: hover)').matches;
+  // En pantallas estrechas (p. ej. 1024x768) el menú se pliega solo para dejar sitio al contenido
+  const estrecha = window.matchMedia('(max-width: 1199px)');
+  const aplicar = () => { if (!shellEl.isConnected) return estrecha.removeEventListener('change', aplicar); shellEl.classList.toggle('plegado', !menuFijo() || estrecha.matches); };
+  aplicar(); estrecha.addEventListener('change', aplicar);
   side.querySelector('[data-fijar]').addEventListener('click', () => {
     const fijo = !menuFijo();
     try { localStorage.setItem('menu_fijo', fijo ? '1' : '0'); } catch { /* sin almacenamiento: solo esta vez */ }
-    shellEl.classList.toggle('plegado', !fijo); side.classList.remove('abierto');
+    aplicar(); side.classList.remove('abierto');
     side.querySelector('[data-fijar] span').textContent = fijo ? 'Plegar el menú' : 'Fijar menú abierto';
   });
   side.addEventListener('click', (e) => {
@@ -150,11 +151,12 @@ async function route() {
   if (!state.perfil) return;
   document.querySelectorAll('.modal-bg').forEach((m) => m.remove()); // al cambiar de pantalla se cierran las ventanas abiertas
   const { path, params } = parseHash();
+  // El registro de cambios ahora es una pestaña de Configuración: los enlaces antiguos llevan allí
+  if (path === '/registro') { location.replace('#/config?' + new URLSearchParams({ t: 'registro', ...(params.t ? { r: params.t } : {}) })); return; }
   const hit = ROUTES.find(([re]) => re.test(path));
   if (!hit) { location.hash = '#/'; return; }
   const [re, fn, active] = hit;
   if (active === 'fact' && !puedeFacturar()) { location.hash = '#/'; return; }
-  if (active === 'registro' && !esAdmin()) { location.hash = '#/'; return; }
   if (!permitido(active)) { location.hash = '#/'; return; }
   const m = path.match(re);
   const view = shell(active);
@@ -170,9 +172,9 @@ async function route() {
 }
 // Se guarda la pantalla anterior para los botones "Volver"
 window.addEventListener('hashchange', (e) => { try { state.anterior = new URL(e.oldURL).hash || '#/'; } catch { state.anterior = null; } route(); });
-let lastDesk = window.matchMedia('(min-width: 1101px)').matches;
+let lastDesk = window.matchMedia(ESCRITORIO_MQ).matches;
 window.addEventListener('resize', () => {
-  const d = window.matchMedia('(min-width: 1101px)').matches;
+  const d = window.matchMedia(ESCRITORIO_MQ).matches;
   if (d !== lastDesk) { lastDesk = d; if (state.perfil) route(); }
 });
 
