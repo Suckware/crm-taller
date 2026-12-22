@@ -27,9 +27,9 @@ equipo (WhatsApp, Outlook…), no dentro de la app.
 GitHub › pestaña **Actions** › "Instaladores (Windows, Android, iOS)" ›
 la última ejecución › apartado **Artifacts**:
 
-- `Gestion-Taller-Windows`: un único archivo, `Instalar Gestion Taller x.y.z.exe`
+- `Gestion-Taller-Windows`: un único archivo, `Instalar Gestion de Taller x.y.z.exe`
   (asistente normal de Windows: "Instalación de Gestión de Taller"). Si en el
-  equipo sigue la versión antigua "SMS Taller", la quita al instalar.
+  equipo siguen las versiones antiguas "SMS Taller" o "Gestion Taller", las quita al instalar.
 - `Capturas-instalador`: fotos de cada pantalla del instalador para revisarlo.
 - `SMS-Taller-Android`: `SMS-Taller.apk`.
 

@@ -5,14 +5,19 @@
 Caption "Instalación de Gestión de Taller"
 UninstallCaption "Desinstalación de Gestión de Taller"
 
-; Antes de instalar: si sigue instalada la versión antigua con el nombre
-; "SMS Taller", se desinstala sola para que no queden dos carpetas ni dos
-; accesos directos. No borra datos del taller (están en la nube).
-!macro NSIS_HOOK_PREINSTALL
-  ReadRegStr $R9 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SMS Taller" "UninstallString"
-  StrCmp $R9 "" sms_taller_hecho 0
-    DetailPrint "Quitando la versión antigua (SMS Taller)..."
+; Antes de instalar: si siguen instaladas las versiones antiguas con otro nombre
+; ("SMS Taller" o "Gestion Taller"), se desinstalan solas para que no queden dos
+; carpetas ni dos accesos directos. No borra datos del taller (están en la nube).
+!macro QUITAR_VERSION_ANTIGUA NOMBRE ETIQUETA
+  ReadRegStr $R9 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NOMBRE}" "UninstallString"
+  StrCmp $R9 "" ${ETIQUETA} 0
+    DetailPrint "Quitando la versión antigua (${NOMBRE})..."
     ExecWait '$R9 /S'
     Sleep 2000
-  sms_taller_hecho:
+  ${ETIQUETA}:
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro QUITAR_VERSION_ANTIGUA "SMS Taller" antigua_sms_hecho
+  !insertmacro QUITAR_VERSION_ANTIGUA "Gestion Taller" antigua_gestion_hecho
 !macroend

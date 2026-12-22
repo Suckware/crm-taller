@@ -39,6 +39,14 @@ function Pulsar($proc, $tecla) {
   [System.Windows.Forms.SendKeys]::SendWait($tecla)
 }
 
+# Si hay una versión anterior descargada, se instala primero (en silencio) para
+# comprobar que la nueva la quita.
+$anterior = Get-ChildItem anterior/*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($anterior) {
+  Start-Process -FilePath $anterior.FullName -ArgumentList '/S' -Wait
+  Start-Sleep -Seconds 3
+  Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { Write-Host "Antes: $($_.FullName)" }
+}
 $exe = Get-ChildItem salida/*.exe | Select-Object -First 1
 $p = Start-Process -FilePath $exe.FullName -PassThru
 Start-Sleep -Seconds 6
@@ -65,4 +73,11 @@ $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
 $bmp.Save('capturas/7-escritorio.png', [System.Drawing.Imaging.ImageFormat]::Png)
-Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { Write-Host "Carpeta instalada: $($_.FullName)" }
+Start-Sleep -Seconds 5
+$lista = @()
+$lista += Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Carpeta: $($_.FullName)" }
+$lista += Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Menu Inicio: $($_.FullName)" }
+$lista += Get-ChildItem "$env:USERPROFILE\Desktop" | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { "Escritorio: $($_.FullName)" }
+$lista += Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" | Where-Object { $_.PSChildName -like '*Taller*' } | ForEach-Object { "Programa instalado: $($_.PSChildName)" }
+$lista | ForEach-Object { Write-Host $_ }
+$lista | Set-Content -Encoding utf8 capturas/instalado.txt
