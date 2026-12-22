@@ -211,7 +211,25 @@ export async function cargarComunes() {
   state.tarifas = t.data || []; state.campos = cp.data || []; state.licencia = l.data || null;
   state.roles = r.data || [];
   aplicarTema(state.config);
+  // Título de la ventana (y de la app de Windows): el nombre comercial del taller.
+  if (state.config?.nombre_taller) document.title = `${state.config.nombre_taller} · Gestión de Taller`;
+  try { if (state.config?.logo_version) localStorage.setItem('logo_version', state.config.logo_version); else localStorage.removeItem('logo_version'); } catch { /* sin almacenamiento */ }
 }
+
+// Logo del taller: el que suba el administrador en Configuración › Logo y colores
+// (archivo público marca/logo.png) o, si no hay ninguno, el de serie (./logo.png).
+// La versión se recuerda en el equipo para enseñarlo también en la pantalla de entrada.
+export const LOGO_PUBLICO = `${SUPABASE_URL}/storage/v1/object/public/marca/logo.png`;
+export function logoUrl() {
+  let v = state.config ? state.config.logo_version : null;
+  if (!state.config) { try { v = localStorage.getItem('logo_version'); } catch { v = null; } }
+  return v ? `${LOGO_PUBLICO}?v=${encodeURIComponent(v)}` : './logo.png';
+}
+// Si el logo subido no carga (sin conexión, borrado…), se pone el de serie.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.hasAttribute('data-logo') && !img.src.endsWith('/logo.png')) img.src = './logo.png';
+}, true);
 
 // ---------- Licencia (la manda la consola de proveedor) ----------
 // Esto solo decide qué se enseña en pantalla. Lo que se puede guardar lo decide

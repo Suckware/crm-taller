@@ -1,4 +1,4 @@
-import { sb, state, esc, attr, ok, modal, toast, fail, formData, field, area, opt, esAdmin, aplicarTema, cargarComunes, hex, money, fdate, fdt, licEstado, licPlan, MODULOS_CRM, refrescarLicencia, activarLicencia, nombreRol, VENTANAS, NIVELES, DISPOSITIVOS, confirmar } from '../lib.js';
+import { logoUrl, sb, state, esc, attr, ok, modal, toast, fail, formData, field, area, opt, esAdmin, aplicarTema, cargarComunes, hex, money, fdate, fdt, licEstado, licPlan, MODULOS_CRM, refrescarLicencia, activarLicencia, nombreRol, VENTANAS, NIVELES, DISPOSITIVOS, confirmar } from '../lib.js';
 import { ibanValido, bicValido, idAcreedor } from '../sepa.js';
 import { CONDICIONES_DEF } from './recepcion.js';
 import * as importar from './importar.js';
@@ -115,8 +115,42 @@ export async function render(el, params) {
       <div class="swatches">${TEMAS.map(([n, a, s]) => `<button type="button" class="swatch ${a === acc && s === side ? 'on' : ''}" style="background:linear-gradient(135deg, ${a} 50%, ${s} 50%)" data-t="${attr(n)}" aria-label="${attr(n)}" title="${attr(n)}"></button>`).join('')}</div>
       <div class="form"><div class="field"><label for="ca">Color principal</label><input id="ca" type="color" value="${attr(acc)}" style="padding:4px"></div>
       <div class="field"><label for="cs">Color oscuro (tarjeta del día y entrada)</label><input id="cs" type="color" value="${attr(side)}" style="padding:4px"></div></div>
-      <div style="display:flex;gap:12px;align-items:center"><img src="./logo.png" alt="Logo actual" style="width:64px;height:64px;border-radius:50%"><span class="muted small">Logo del taller (Sergio Moto Sport)</span></div>
-      <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>`;
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img data-logo src="${logoUrl()}" alt="Logo actual" style="width:64px;height:64px;border-radius:50%;object-fit:cover">
+        <span class="grow"><b>Logo del taller</b><span class="muted small" style="display:block">Sale en el menú, la entrada, las facturas y la hoja de autorización. Sube la imagen tal cual (PNG, JPG, WEBP, GIF o BMP): se ajusta sola al tamaño y formato de cada sitio.</span></span>
+        <label class="btn" style="cursor:pointer">Cambiar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" data-logo-file hidden></label>
+        ${cfg.logo_version ? '<button type="button" class="btn" data-logo-quitar>Volver al logo de serie</button>' : ''}</div>
+      <div class="actions"><button type="button" class="btn pri" data-g>Guardar colores</button><button type="button" class="btn" data-r>Restaurar originales</button></div></section>
+      ${window.__SMS_APP__?.icono ? `<section class="card" style="max-width:760px"><h2>Icono del escritorio</h2>
+      <p class="muted" style="margin:0">Solo en este ordenador. Cambia el icono de la app en el escritorio y en el menú Inicio.</p>
+      <div style="display:flex;gap:12px;align-items:center"><img data-logo src="${logoUrl()}" alt="" style="width:48px;height:48px;border-radius:50%"><span class="small">Logo del taller</span></div>
+      <div class="actions"><a class="btn pri" href="gestiontaller://icono/taller" data-ico>Usar el logo del taller como icono</a><a class="btn" href="gestiontaller://icono/executa" data-ico>Volver al icono de Executa</a></div></section>` : ''}`;
+    T.querySelectorAll('[data-ico]').forEach((a) => a.addEventListener('click', () => toast('Cambiando el icono…')));
+    // Logo: se pasa a PNG cuadrado de 512 px en el propio navegador (quita datos ocultos
+    // de la foto y deja un archivo pequeño) y se guarda como marca/logo.png.
+    T.querySelector('[data-logo-file]').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        if (!/^image\/(png|jpeg|webp|gif|bmp)$/.test(f.type)) throw new Error('El logo tiene que ser una imagen PNG, JPG, WEBP, GIF o BMP');
+        if (f.size > 30 * 1024 * 1024) throw new Error('La imagen es demasiado grande (más de 30 MB)');
+        const img = await createImageBitmap(f).catch(() => { throw new Error('No se ha podido leer la imagen'); });
+        const L = 512, c = document.createElement('canvas'); c.width = L; c.height = L;
+        const k = Math.min(L / img.width, L / img.height), w = img.width * k, h = img.height * k;
+        const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (L - w) / 2, (L - h) / 2, w, h);
+        const png = await new Promise((r) => c.toBlob(r, 'image/png'));
+        ok(await sb.storage.from('marca').upload('logo.png', png, { upsert: true, contentType: 'image/png', cacheControl: '60' }));
+        ok(await sb.from('config').update({ logo_version: String(Date.now()) }).eq('id', 1));
+        toast('Logo cambiado'); recargar();
+      } catch (err) { fail(err); }
+    });
+    T.querySelector('[data-logo-quitar]')?.addEventListener('click', async () => {
+      if (!(await confirmar('¿Volver al logo de serie? Se quita el logo subido.'))) return;
+      try {
+        ok(await sb.from('config').update({ logo_version: null }).eq('id', 1));
+        await sb.storage.from('marca').remove(['logo.png']);
+        toast('Logo de serie recuperado'); recargar();
+      } catch (err) { fail(err); }
+    });
     const prev = () => aplicarTema({ color_acento: acc, color_lateral: side });
     T.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { const t = TEMAS.find((x) => x[0] === b.dataset.t); acc = t[1]; side = t[2]; T.querySelector('#ca').value = acc; T.querySelector('#cs').value = side; T.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', s === b)); prev(); }));
     T.querySelector('#ca').addEventListener('input', (e) => { acc = e.target.value; prev(); });

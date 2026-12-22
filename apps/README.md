@@ -27,8 +27,10 @@ equipo (WhatsApp, Outlook…), no dentro de la app.
 GitHub › pestaña **Actions** › "Instaladores (Windows, Android, iOS)" ›
 la última ejecución › apartado **Artifacts**:
 
-- `SMS-Taller-Windows`: `SMS Taller_1.0.0_x64-setup.exe` (instalador normal)
-  y `.msi` (para instalar en varios equipos a la vez).
+- `Gestion-Taller-Windows`: un único archivo, `Instalar Gestion de Taller x.y.z.exe`
+  (asistente normal de Windows: "Instalación de Gestión de Taller"). Si en el
+  equipo siguen las versiones antiguas "SMS Taller" o "Gestion Taller", las quita al instalar.
+- `Capturas-instalador`: fotos de cada pantalla del instalador para revisarlo.
 - `SMS-Taller-Android`: `SMS-Taller.apk`.
 
 Se generan solos en cada PR que toque `apps/` y también a mano con
@@ -44,6 +46,14 @@ Se generan solos en cada PR que toque `apps/` y también a mano con
   Windows 8, así que esta app no se puede garantizar ahí. En esos equipos se
   instala desde el navegador: abrir la web en Chrome o Edge › menú ›
   "Instalar SMS Taller" (es la misma app como ventana propia).
+- Icono: al instalar, el de Executa (`src-tauri/instalador/executa.png`; los
+  iconos se rehacen con `npm run iconos`). En Configuración › Apariencia, solo
+  dentro de la app de Windows, se puede poner el logo del taller como icono del
+  escritorio y del menú Inicio, o volver al de Executa. La web lo pide con un
+  enlace `gestiontaller://icono/taller|executa` que la app intercepta.
+- Descargas (Excel/CSV del registro, fichero SEPA de remesas, plantillas del
+  importador): se guardan en la carpeta **Descargas** y se abre el Explorador
+  con el archivo marcado. Solo se aceptan las que genera la propia web.
 - Sin certificado de firma, Windows SmartScreen avisa la primera vez:
   "Más información" › "Ejecutar de todas formas". Con un certificado de
   firma de código el aviso desaparece.
