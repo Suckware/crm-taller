@@ -1,4 +1,5 @@
 // Registro de cambios: quién cambió qué y cuándo. Solo para el administrador.
+// Se ve como una pestaña de Configuración (#/config?t=registro); el informe elegido va en ?r=.
 // Lo escribe la base de datos (disparadores), así que aquí solo se consulta.
 // La base de datos además solo deja leerlo al administrador y si la licencia
 // incluye el módulo AUDITORIA: esta pantalla no decide nada de seguridad.
@@ -28,7 +29,7 @@ const CAMPOS = {
   pvp: 'PVP', precio_compra: 'Precio de compra', precio_hora: 'Precio hora', horas: 'Horas', descripcion: 'Descripción',
   nombre: 'Nombre', referencia: 'Referencia', descuento_pct: 'Descuento %', tarifa_id: 'Tarifa', total: 'Total', base: 'Base', cuota: 'Cuota',
   impuesto_pct: 'Impuesto %', numero: 'Número', fecha: 'Fecha', rol: 'Rol', activo: 'Activo', usuario: 'Usuario', matricula: 'Matrícula',
-  iban: 'IBAN', titular: 'Titular', porcentaje: 'Porcentaje', forma_pago: 'Forma de pago',
+  iban: 'IBAN', iban_oculto: 'IBAN', titular: 'Titular', porcentaje: 'Porcentaje', forma_pago: 'Forma de pago',
   acceso_ios: 'Entra desde iPhone/iPad', acceso_android: 'Entra desde Android', acceso_windows: 'Entra desde Windows', acceso_otros: 'Entra desde otros equipos',
   ventanas: 'Ventanas', nivel: 'Permisos', tecnico: 'Sale como mecánico',
 };
@@ -47,11 +48,18 @@ function valor(k, v) {
   return String(v);
 }
 const campo = (k) => CAMPOS[k] || k.replace(/_/g, ' ');
+// Campos internos que no dicen nada a quien lee el registro (el IBAN cifrado es un texto largo ilegible)
+const OCULTOS = /_cifrado$|^updated_at$|^created_at$/;
+const visible = (k) => !OCULTOS.test(k);
+const claveEn = (r, k) => k in (r.antes || {}) || k in (r.despues || {});
+// En un cambio, solo los campos que se ven y cuyo valor mostrado cambia de verdad
+// (p. ej. "IBAN: (oculto) → (oculto)" no aporta nada: el cambio se ve en los últimos dígitos)
+const camposCambio = (r) => (r.campos || []).filter((k) => visible(k) && valor(k, r.antes?.[k]) !== valor(k, r.despues?.[k]));
 
 // Resumen de los cambios en una línea: "Precio: 40,00 € → 35,00 €"
 function resumen(r) {
   if (r.accion === 'cambio') {
-    return (r.campos || []).map((k) => `<span class="reg-c"><b>${esc(campo(k))}:</b> <s>${esc(valor(k, r.antes?.[k]))}</s> → ${esc(valor(k, r.despues?.[k]))}</span>`).join(' ');
+    return camposCambio(r).map((k) => `<span class="reg-c"><b>${esc(campo(k))}:</b> <s>${esc(valor(k, r.antes?.[k]))}</s> → ${esc(valor(k, r.despues?.[k]))}</span>`).join(' ');
   }
   const f = r.accion === 'alta' ? r.despues : r.antes;
   if (!f) return '';
@@ -75,17 +83,17 @@ function consulta(p, desde) {
 export async function render(el, params) {
   if (!esAdmin()) { location.hash = '#/'; return; }
   const p = {
-    tab: PESTANAS.some(([k]) => k === params.t) ? params.t : 'todo',
+    tab: PESTANAS.some(([k]) => k === params.r) ? params.r : 'todo',
     desde: /^\d{4}-\d{2}-\d{2}$/.test(params.desde || '') ? params.desde : isoDay(Date.now() - 30 * 86400000),
     hasta: /^\d{4}-\d{2}-\d{2}$/.test(params.hasta || '') ? params.hasta : today(),
     u: UUID.test(params.u || '') ? params.u : '',
     q: (params.q || '').slice(0, 80),
   };
-  const enlace = (o) => '#/registro?' + new URLSearchParams(Object.entries({ ...p, t: p.tab, ...o }).filter(([k, v]) => v && k !== 'tab'));
+  const enlace = (o) => '#/config?' + new URLSearchParams(Object.entries({ t: 'registro', ...p, r: p.tab, ...o }).filter(([k, v]) => v && k !== 'tab'));
 
-  el.innerHTML = `<div class="head"><div class="t"><h1>Registro de cambios</h1><div class="muted">Qué ha cambiado cada usuario. Solo lo ve el administrador y no se puede modificar ni borrar.</div></div>
+  el.innerHTML = `<div class="reg-cab"><p class="muted small">Qué ha cambiado cada usuario. Solo lo ve el administrador y no se puede modificar ni borrar.</p>
     <div class="actions"><button type="button" class="btn" data-csv>Descargar Excel (CSV)</button><button type="button" class="btn" data-print>Imprimir</button></div></div>
-  <nav class="tabs">${PESTANAS.map(([k, t]) => `<a href="${attr(enlace({ t: k }))}" class="${k === p.tab ? 'on' : ''}">${esc(t)}</a>`).join('')}</nav>
+  <nav class="tabs" aria-label="Informes del registro">${PESTANAS.map(([k, t]) => `<a href="${attr(enlace({ r: k }))}" class="${k === p.tab ? 'on' : ''}">${esc(t)}</a>`).join('')}</nav>
   ${!tieneModulo('AUDITORIA') ? '<div class="card"><h2>No incluido en tu plan</h2><p class="muted">El registro de cambios y sus informes no están en el plan contratado. Los cambios se siguen apuntando: al ampliar el plan verás todo el historial.</p></div>' : `
   <form class="agenda-bar reg-filtros" data-f>
     <label class="small">Desde <input class="inp" type="date" name="desde" value="${attr(p.desde)}"></label>
@@ -128,7 +136,8 @@ export async function render(el, params) {
   body.addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     const r = filas[Number(tr.dataset.i)];
-    const claves = [...new Set([...Object.keys(r.antes || {}), ...Object.keys(r.despues || {})])];
+    const claves = [...new Set([...Object.keys(r.antes || {}), ...Object.keys(r.despues || {})])].filter(visible)
+      .filter((k) => k !== 'iban' || !claveEn(r, 'iban_oculto')); // el IBAN completo nunca se guarda a la vista: basta la versión con puntos
     modal(`${(ACCIONES[r.accion] || [r.accion])[0]} · ${TABLAS[r.tabla] || r.tabla}`, `
       <p style="margin:0 0 10px"><b>${esc(r.referencia || '')}</b><br><span class="muted small">${esc(fdt(r.fecha))} · ${esc(r.usuario_nombre)}</span></p>
       <div class="tablewrap"><table><thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead><tbody>
@@ -150,7 +159,7 @@ export async function render(el, params) {
       const lineas = [['Fecha', 'Usuario', 'Acción', 'Dónde', 'Referencia', 'Campo', 'Antes', 'Después'].join(';')];
       for (const r of todo) {
         const base = [fdt(r.fecha), r.usuario_nombre, (ACCIONES[r.accion] || [r.accion])[0], TABLAS[r.tabla] || r.tabla, r.referencia];
-        const ks = r.accion === 'cambio' ? r.campos : [''];
+        const ks = r.accion === 'cambio' ? camposCambio(r) : [''];
         for (const k of ks) lineas.push([...base, k ? campo(k) : '', k ? valor(k, r.antes?.[k]) : '', k ? valor(k, r.despues?.[k]) : ''].map(c).join(';'));
       }
       const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });

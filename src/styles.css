@@ -373,7 +373,14 @@ tr.grupo-cli td { background: var(--accent-soft); }
   .reg-tabla td:nth-child(n+4) { grid-column: 1 / -1; }
   .reg-tabla td:nth-child(4) { color: var(--muted); font-size: 13px; }
 }
-.reg-c { display: inline-block; margin-right: 10px; }
+.reg-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.reg-cab p { margin: 0; }
+.reg-cab + .tabs { margin-bottom: 8px; }
+.reg-tabla td:nth-child(5) { min-width: 120px; }
+.reg-cab .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* El detalle no debe salirse por la derecha: los textos largos se parten en varias líneas */
+.reg-tabla td:last-child { min-width: 240px; overflow-wrap: anywhere; word-break: break-word; }
+.reg-c { display: inline-block; max-width: 100%; margin-right: 10px; overflow-wrap: anywhere; }
 .reg-c s { color: var(--muted); }
 
 /* Buscador de piezas (compras y salidas) */

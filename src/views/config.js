@@ -2,6 +2,7 @@ import { sb, state, esc, attr, ok, modal, toast, fail, formData, field, area, op
 import { ibanValido, bicValido, idAcreedor } from '../sepa.js';
 import { CONDICIONES_DEF } from './recepcion.js';
 import * as importar from './importar.js';
+import * as registro from './registro.js';
 import { OPCIONES_INACTIVIDAD, textoMinutos, minutosValidos } from '../inactividad.js';
 import { equipoLocal, marcarEquipoLocal, iniciarLatido, pararLatido, avisarCierre, estadoSync } from '../sync.js';
 
@@ -17,6 +18,7 @@ const GRUPOS = [
   ['precios', 'Precios e impuestos', [['impuestos', 'Impuestos'], ['tarifas', 'Tarifas']]],
   ['accesos', 'Usuarios y accesos', [['usuarios', 'Usuarios'], ['roles', 'Roles y ventanas'], ['equipos', 'Equipo del taller']]],
   ['sistema', 'Licencia y datos', [['licencia', 'Licencia'], ['importar', 'Importar datos']]],
+  ['registro', 'Registro de cambios', [['registro', 'Registro de cambios']]],
   ['perfil', 'Mi perfil', [['perfil', 'Mi perfil']]],
 ];
 
@@ -180,6 +182,8 @@ export async function render(el, params) {
   }
 
   if (tab === 'importar') { importar.render(T); return; }
+
+  if (tab === 'registro') { if (adm) await registro.render(T, params); return; }
 
   if (tab === 'equipos') {
     const E = ok(await sb.from('equipos').select('*').eq('activo', true).order('alta'));
