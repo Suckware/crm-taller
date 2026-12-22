@@ -47,6 +47,8 @@ if ($anterior) {
   Start-Sleep -Seconds 3
   Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { Write-Host "Antes: $($_.FullName)" }
 }
+# Solo en esta prueba: puerto de depuración del WebView2 para probar «Imprimir».
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 $exe = Get-ChildItem salida/*.exe | Select-Object -First 1
 $p = Start-Process -FilePath $exe.FullName -PassThru
 Start-Sleep -Seconds 6
@@ -65,9 +67,29 @@ if (-not $p.HasExited) { Pulsar $p '{ENTER}'; Start-Sleep -Seconds 8 }
 $app = Get-Process | Where-Object { $_.MainWindowTitle -like '*Taller*' } | Select-Object -First 1
 if ($app) {
   Start-Sleep -Seconds 8; Capturar $app '6-app-abierta'
-  # Imprimir: Ctrl+P abre la misma vista previa que el botón "Imprimir" (window.print).
-  Pulsar $app '^p'; Start-Sleep -Seconds 6; Capturar $app '6b-imprimir'
-  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Seconds 2
+  # Imprimir: la hoja se abre en una ventana propia «Imprimir» con la vista previa.
+  $pw = Join-Path $env:RUNNER_TEMP 'pw'
+  New-Item -ItemType Directory -Force $pw | Out-Null
+  npm install --prefix $pw --no-save --silent playwright-core 2>&1 | Out-Null
+  $env:PW_CORE = Join-Path $pw 'node_modules/playwright-core'
+  $salidaImp = node ./prueba-imprimir.cjs 2>&1
+  $salidaImp | ForEach-Object { Write-Host $_ }
+  Start-Sleep -Seconds 6
+  $titulos = Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }
+  $titulos | ForEach-Object { Write-Host "Ventana: $_" }
+  $b0 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp0 = New-Object System.Drawing.Bitmap $b0.Width, $b0.Height
+  [System.Drawing.Graphics]::FromImage($bmp0).CopyFromScreen(0, 0, 0, 0, $bmp0.Size)
+  $bmp0.Save('capturas/6b-imprimir-ventana-propia.png', [System.Drawing.Imaging.ImageFormat]::Png)
+  # Cancelar la vista previa: se cierra solo la ventana de imprimir.
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Seconds 4
+  $bmp1 = New-Object System.Drawing.Bitmap $b0.Width, $b0.Height
+  [System.Drawing.Graphics]::FromImage($bmp1).CopyFromScreen(0, 0, 0, 0, $bmp1.Size)
+  $bmp1.Save('capturas/6c-tras-cerrar-imprimir.png', [System.Drawing.Imaging.ImageFormat]::Png)
+  $app.Refresh()
+  $sigue = if ($app.HasExited) { 'NO: el programa se ha cerrado' } else { 'SI' }
+  Write-Host "Programa abierto tras cerrar Imprimir: $sigue"
+  @('Prueba de imprimir:') + $salidaImp + $titulos + "Programa abierto tras cerrar Imprimir: $sigue" | Set-Content -Encoding utf8 capturas/imprimir.txt
 }
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height

@@ -3,7 +3,8 @@
 // Lo escribe la base de datos (disparadores), así que aquí solo se consulta.
 // La base de datos además solo deja leerlo al administrador y si la licencia
 // incluye el módulo AUDITORIA: esta pantalla no decide nada de seguridad.
-import { sb, state, esc, attr, ok, opt, fdt, money, modal, fail, nombreTecnico, today, isoDay, esAdmin, tieneModulo } from '../lib.js';
+import { sb, state, esc, attr, ok, opt, fdt, fdate, money, modal, fail, nombreTecnico, today, isoDay, esAdmin, tieneModulo } from '../lib.js';
+import { imprimir } from '../imprimir.js';
 
 const POR_PAGINA = 100;
 
@@ -102,10 +103,10 @@ export async function render(el, params) {
     <input type="search" class="search" name="q" value="${attr(p.q)}" placeholder="Buscar factura, orden, cliente, concepto…" aria-label="Buscar en el registro" maxlength="80">
     <button class="btn pri" type="submit">Ver</button>
   </form>
-  <section class="card"><div class="tablewrap"><table class="reg-tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Dónde</th><th>Referencia</th><th>Detalle</th></tr></thead><tbody data-body><tr><td colspan="6" class="muted">Cargando…</td></tr></tbody></table></div>
-  <div style="text-align:center"><button type="button" class="btn" data-mas hidden>Ver más</button></div></section>`}`;
+  <section class="card" data-hoja><p class="solo-print"><b>Registro de cambios</b> · del ${fdate(p.desde)} al ${fdate(p.hasta)}${p.u ? ` · ${esc(state.perfiles.find((x) => x.id === p.u)?.nombre || '')}` : ''}${p.q ? ` · «${esc(p.q)}»` : ''} · ${esc(PESTANAS.find(([k]) => k === p.tab)?.[1] || '')}</p><div class="tablewrap"><table class="reg-tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Dónde</th><th>Referencia</th><th>Detalle</th></tr></thead><tbody data-body><tr><td colspan="6" class="muted">Cargando…</td></tr></tbody></table></div>
+  <div class="no-print" style="text-align:center"><button type="button" class="btn" data-mas hidden>Ver más</button></div></section>`}`;
 
-  el.querySelector('[data-print]').addEventListener('click', () => window.print());
+  el.querySelector('[data-print]').addEventListener('click', () => imprimir(el.querySelector('[data-hoja]') || el, 'Registro de cambios'));
   if (!tieneModulo('AUDITORIA')) { el.querySelector('[data-csv]').remove(); return; }
 
   const filas = [];
