@@ -7,9 +7,6 @@
 //   se abre en una ventana propia «Imprimir», con la vista previa de Windows dentro.
 //   Cerrar esa ventana (su X, Cancelar o al terminar de imprimir) solo cierra la
 //   impresión: el programa sigue abierto detrás tal como estaba.
-//
-// Este módulo no importa nada a propósito: la prueba de Windows en GitHub Actions
-// lo inyecta tal cual en la app instalada (apps/windows/capturas-instalador.ps1).
 
 export function imprimir(hoja, titulo = document.title) {
   if (!hoja) { window.print(); return; }
