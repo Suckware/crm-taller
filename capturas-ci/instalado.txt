@@ -1,0 +1,7 @@
+Cambio de icono (taller): codigo 0
+Cambio de icono (executa): codigo 0
+Carpeta: C:\Users\runneradmin\AppData\Local\app.sergiomotosport.taller
+Carpeta: C:\Users\runneradmin\AppData\Local\Gestión de Taller
+Menu Inicio: C:\Users\runneradmin\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Gestión de Taller.lnk
+Escritorio: C:\Users\runneradmin\Desktop\Gestión de Taller.lnk
+Programa instalado: Gestión de Taller
