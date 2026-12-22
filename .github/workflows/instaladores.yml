@@ -18,7 +18,6 @@ jobs:
     # Solo para dejar las capturas del instalador en la rama (al lanzarlo a mano).
     permissions:
       contents: write
-      actions: read
     defaults:
       run:
         working-directory: apps/windows
@@ -46,15 +45,6 @@ jobs:
           name: Gestion-Taller-Windows
           path: apps/windows/salida/*.exe
           if-no-files-found: error
-      # Prueba temporal: instalar antes la versión anterior ("Gestion Taller" 1.2.0)
-      # para comprobar que el instalador nuevo la quita y queda una sola carpeta.
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: Gestion-Taller-Windows
-          run-id: 51138831275
-          github-token: ${{ github.token }}
-          path: apps/windows/anterior
       # Capturas de las pantallas del instalador para revisarlas antes de publicarlo.
       - name: Capturas del instalador
         shell: pwsh
