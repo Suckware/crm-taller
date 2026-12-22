@@ -55,7 +55,12 @@ Capturar $p '5-paso'
 if (-not $p.HasExited) { Pulsar $p '{ENTER}'; Start-Sleep -Seconds 8 }
 # La app recién instalada (se abre sola al terminar).
 $app = Get-Process | Where-Object { $_.MainWindowTitle -like '*Taller*' } | Select-Object -First 1
-if ($app) { Start-Sleep -Seconds 8; Capturar $app '6-app-abierta' }
+if ($app) {
+  Start-Sleep -Seconds 8; Capturar $app '6-app-abierta'
+  # Imprimir: Ctrl+P abre la misma vista previa que el botón "Imprimir" (window.print).
+  Pulsar $app '^p'; Start-Sleep -Seconds 6; Capturar $app '6b-imprimir'
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Seconds 2
+}
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
