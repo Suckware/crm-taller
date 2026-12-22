@@ -47,8 +47,6 @@ if ($anterior) {
   Start-Sleep -Seconds 3
   Get-ChildItem "$env:LOCALAPPDATA" -Directory | Where-Object { $_.Name -like '*Taller*' } | ForEach-Object { Write-Host "Antes: $($_.FullName)" }
 }
-# Solo en esta prueba: puerto de depuración del WebView2 para probar «Imprimir».
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 $exe = Get-ChildItem salida/*.exe | Select-Object -First 1
 $p = Start-Process -FilePath $exe.FullName -PassThru
 Start-Sleep -Seconds 6
@@ -68,6 +66,14 @@ $app = Get-Process | Where-Object { $_.MainWindowTitle -like '*Taller*' } | Sele
 if ($app) {
   Start-Sleep -Seconds 8; Capturar $app '6-app-abierta'
   # Imprimir: la hoja se abre en una ventana propia «Imprimir» con la vista previa.
+  # Para la prueba se vuelve a abrir la app con el puerto de depuración del WebView2
+  # (solo aquí: el instalador abre la app sin él, a través del Explorador).
+  $exeImp = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*Gesti*Taller*' -and $_.Name -ne 'uninstall.exe' } | Select-Object -First 1).FullName
+  Stop-Process -Id $app.Id -Force; Start-Sleep -Seconds 3
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+  $app = Start-Process -FilePath $exeImp -PassThru
+  Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+  Start-Sleep -Seconds 12
   $pw = Join-Path $env:RUNNER_TEMP 'pw'
   New-Item -ItemType Directory -Force $pw | Out-Null
   npm install --prefix $pw --no-save --silent playwright-core 2>&1 | Out-Null
