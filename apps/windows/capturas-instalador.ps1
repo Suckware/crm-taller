@@ -69,10 +69,17 @@ if ($app) {
   # Para la prueba se vuelve a abrir la app con el puerto de depuración del WebView2
   # (solo aquí: el instalador abre la app sin él, a través del Explorador).
   $exeImp = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*Gesti*Taller*' -and $_.Name -ne 'uninstall.exe' } | Select-Object -First 1).FullName
-  Stop-Process -Id $app.Id -Force; Start-Sleep -Seconds 3
+  Stop-Process -Id $app.Id -Force; Start-Sleep -Seconds 2
+  # El WebView2 de la sesión anterior debe cerrarse del todo para que lea el puerto.
+  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 3
+  $pol = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+  New-Item -Path $pol -Force | Out-Null
+  New-ItemProperty -Path $pol -Name (Split-Path $exeImp -Leaf) -Value '--remote-debugging-port=9222' -PropertyType String -Force | Out-Null
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
   $app = Start-Process -FilePath $exeImp -PassThru
   Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+  Write-Host "App para la prueba: $exeImp"
   Start-Sleep -Seconds 12
   $pw = Join-Path $env:RUNNER_TEMP 'pw'
   New-Item -ItemType Directory -Force $pw | Out-Null

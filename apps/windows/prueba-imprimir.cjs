@@ -8,7 +8,10 @@ const { chromium } = require(process.env.PW_CORE || 'playwright-core');
 
 (async () => {
   const codigo = fs.readFileSync(path.join(__dirname, '../../src/imprimir.js'), 'utf8').replace(/^export /gm, '');
-  const navegador = await chromium.connectOverCDP('http://127.0.0.1:9222');
+  let navegador = null;
+  for (let i = 0; i < 20 && !navegador; i++) {
+    try { navegador = await chromium.connectOverCDP('http://127.0.0.1:9222'); } catch (e) { if (i === 19) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+  }
   const pagina = navegador.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('https://suckware.github.io/'));
   if (!pagina) throw new Error('No se encuentra la página de la app');
   console.log('App:', pagina.url(), JSON.stringify(await pagina.evaluate(() => window.__SMS_APP__)));
