@@ -5,7 +5,7 @@ import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
-import { sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate, ESCRITORIO_MQ } from './lib.js';
+import { logoUrl, sb, state, esc, attr, toast, cargarComunes, DOMINIO_USUARIOS, puedeFacturar, esAdmin, puedeVentana, nombreRol, licEstado, tieneModulo, refrescarLicencia, fdate, ESCRITORIO_MQ } from './lib.js';
 import { I } from './icons.js';
 import { montarCaptcha, MENSAJE_CAPTCHA } from './captcha.js';
 import { vigilarInactividad, marcarActividad, caducada } from './inactividad.js';
@@ -70,14 +70,14 @@ function shell(active) {
   app.innerHTML = `
   <div class="shell ${menuFijo() ? '' : 'plegado'}">
     <nav class="side" aria-label="Principal">
-      <a class="brand" href="#/"><img src="./logo.png" alt="Logo de ${attr(cfg.nombre_taller)}"><div><b>${esc(cfg.nombre_taller)}</b><span>Gestión del taller</span></div></a>
+      <a class="brand" href="#/"><img data-logo src="${logoUrl()}" alt="Logo de ${attr(cfg.nombre_taller)}"><div><b>${esc(cfg.nombre_taller)}</b><span>Gestión del taller</span></div></a>
       <div class="nav">${nav}</div>
       <div class="grow"></div>
       <button type="button" class="fijar" data-fijar title="Dejar el menú siempre abierto">${I.pin}<span>${menuFijo() ? 'Plegar el menú' : 'Fijar menú abierto'}</span></button>
       <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><small class="version">${esc(textoVersion())}</small></div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <header class="topbar"><img src="./logo.png" alt=""><b>${esc(cfg.nombre_taller)}</b><a href="#/config" style="color:#fff" aria-label="Configuración">${I.config.replace('<svg', '<svg width="22" height="22"')}</a><button type="button" data-salir>Salir</button></header>
+      <header class="topbar"><img data-logo src="${logoUrl()}" alt=""><b>${esc(cfg.nombre_taller)}</b><a href="#/config" style="color:#fff" aria-label="Configuración">${I.config.replace('<svg', '<svg width="22" height="22"')}</a><button type="button" data-salir>Salir</button></header>
       ${avisoLicencia()}
       <main class="main" id="view"></main>
     </div>
@@ -189,7 +189,7 @@ function marcaLogin() {
   const cfg = state.config || {};
   const nombre = cfg.nombre_taller || 'Sergio Moto Sport';
   return `<section class="login-marca" aria-hidden="true">
-      <div class="quien"><img src="./logo.png" alt=""><div><b>${esc(nombre)}</b><span>Gestión del taller</span></div></div>
+      <div class="quien"><img data-logo src="${logoUrl()}" alt=""><div><b>${esc(nombre)}</b><span>Gestión del taller</span></div></div>
       <h2>Todo el taller, de la cita a la factura.</h2>
       <p>Agenda, reparaciones, almacén y facturación en un solo sitio, en el ordenador, la tablet o el móvil.</p>
       <ul><li>${I.agenda}Agenda del día</li><li>${I.almacen}Stock de piezas</li><li>${I.candado}Acceso seguro</li></ul>
@@ -200,7 +200,7 @@ function renderLogin(msg = '') {
   app.innerHTML = `
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form autocomplete="on" novalidate>
-      <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
+      <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
       <span class="candado" aria-hidden="true">${I.candado}</span>
       <h1>Acceso del personal</h1>
       <p class="muted small">Solo para el equipo del taller</p>
@@ -322,7 +322,7 @@ function renderOlvido(usuario = '') {
   app.innerHTML = `
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
-      <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
+      <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
       <h1>Recuperar la contraseña</h1>
       <p class="muted small">Escribe tu usuario. Te enviaremos un enlace al correo que tengas registrado en el taller.</p>
       <div class="field"><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60" value="${attr(usuario.replace(/@.*$/, ''))}"></div>
@@ -346,7 +346,7 @@ function renderOlvido(usuario = '') {
     const { error } = await sb.functions.invoke('recuperar-clave', { body: { usuario: u, captchaToken } });
     captcha.reiniciar();
     if (error) { btn.disabled = false; btn.textContent = 'Enviar enlace'; err.textContent = 'No se ha podido enviar. Inténtalo de nuevo en un momento.'; return; }
-    f.innerHTML = `<img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport"><h1>Revisa tu correo</h1>
+    f.innerHTML = `<img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller"><h1>Revisa tu correo</h1>
       <p>Si el usuario <b>${esc(u)}</b> tiene un correo registrado, le hemos enviado un enlace para poner una contraseña nueva. Caduca en 1 hora.</p>
       <p class="muted small">Mira también en correo no deseado. Si no te llega, pide al administrador que revise tu correo en Configuración o que te cambie la contraseña.</p>
       <button type="button" class="btn pri" data-volver>Volver a entrar</button>`;
@@ -362,7 +362,7 @@ function renderNuevaClave(tokenHash) {
   app.innerHTML = `
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
-      <img class="logo" src="./logo.png" alt="Logo de Sergio Moto Sport">
+      <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
       <h1>Nueva contraseña</h1>
       <div class="field"><label for="pw1">Nueva contraseña</label><input id="pw1" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></div>
       <div class="field"><label for="pw2">Repetir</label><input id="pw2" type="password" autocomplete="new-password" required maxlength="128"></div>

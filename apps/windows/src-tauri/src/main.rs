@@ -51,13 +51,17 @@ fn nombre_libre(destino: &std::path::Path) -> std::path::PathBuf {
 // "gestiontaller://icono/taller" o "gestiontaller://icono/executa": no hay ningún
 // otro canal entre la web y el equipo, y no admite parámetros.
 const ESQUEMA_PROPIO: &str = "gestiontaller";
+// Logo que sube el administrador en Configuración › Logo y colores.
+const LOGO_SUBIDO: &str = "https://sxrakoktzmwjmzlmnvts.supabase.co/storage/v1/object/public/marca/logo.png";
 
 const SCRIPT_ICONO: &str = r#"
 $ErrorActionPreference = 'Stop'
 $exe = '@EXE@'; $carpeta = '@CARPETA@'; $modo = '@MODO@'
 if ($modo -eq 'taller') {
   Add-Type -AssemblyName System.Drawing
-  $datos = (New-Object System.Net.WebClient).DownloadData('@LOGO@')
+  # El logo que haya subido el administrador; si no hay, el de serie de la web.
+  $wc = New-Object System.Net.WebClient
+  try { $datos = $wc.DownloadData('@LOGO_SUBIDO@?v=' + [DateTime]::Now.Ticks) } catch { $datos = $wc.DownloadData('@LOGO@') }
   $origen = [System.Drawing.Image]::FromStream((New-Object IO.MemoryStream(, $datos)))
   $bmp = New-Object System.Drawing.Bitmap 256, 256
   $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -115,6 +119,7 @@ fn cambiar_icono(app: tauri::AppHandle, modo: &'static str) {
             .replace("@EXE@", &exe)
             .replace("@CARPETA@", &carpeta)
             .replace("@MODO@", modo)
+            .replace("@LOGO_SUBIDO@", LOGO_SUBIDO)
             .replace("@LOGO@", &format!("{URL_APP}logo.png"));
         let utf16: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
         let mut orden = std::process::Command::new("powershell.exe");
@@ -147,7 +152,14 @@ fn main() {
             let url: tauri::Url = URL_APP.parse().expect("URL válida");
             let app_icono = app.handle().clone();
             WebviewWindowBuilder::new(app, "principal", WebviewUrl::External(url))
-                .title("Sergio Moto Sport · Taller")
+                .title("Gestión de Taller")
+                // Luego el título sigue al de la web: "<nombre comercial> · Gestión de Taller".
+                .on_document_title_changed(|ventana, titulo| {
+                    let titulo = titulo.trim();
+                    if !titulo.is_empty() && titulo.chars().count() <= 120 {
+                        let _ = ventana.set_title(titulo);
+                    }
+                })
                 .inner_size(1366.0, 860.0)
                 .min_inner_size(900.0, 600.0)
                 .maximized(true)

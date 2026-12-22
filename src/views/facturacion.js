@@ -1,4 +1,4 @@
-import { sb, state, esc, attr, ok, money, fdate, modal, toast, fail, opt, confirmar, formData, field, esAdmin, today, isoDay, PERIODOS, finPeriodo, ultimoCorte, volverA, botonVolver } from '../lib.js';
+import { logoUrl, sb, state, esc, attr, ok, money, fdate, modal, toast, fail, opt, confirmar, formData, field, esAdmin, today, isoDay, PERIODOS, finPeriodo, ultimoCorte, volverA, botonVolver } from '../lib.js';
 import { I } from '../icons.js';
 import { renderRemesas } from './remesas.js';
 
@@ -114,7 +114,7 @@ export async function renderFactura(el, params) {
      <button type="button" class="btn" data-linea>${I.plus} Añadir línea</button></section>` : ''}
   <article class="invoice">
     <div class="ih">
-      <div style="display:flex;gap:14px;align-items:center"><img src="./logo.png" alt=""><div><b style="font-size:18px">${esc(cfg.razon_social || cfg.nombre_taller)}</b><div class="small">${esc(cfg.cif || '')}<br>${esc(cfg.direccion || '')}<br>${esc([cfg.telefono, cfg.email].filter(Boolean).join(' · '))}</div></div></div>
+      <div style="display:flex;gap:14px;align-items:center"><img data-logo src="${logoUrl()}" alt=""><div><b style="font-size:18px">${esc(cfg.razon_social || cfg.nombre_taller)}</b><div class="small">${esc(cfg.cif || '')}<br>${esc(cfg.direccion || '')}<br>${esc([cfg.telefono, cfg.email].filter(Boolean).join(' · '))}</div></div></div>
       <div class="right"><div class="lbl">${rect ? 'FACTURA RECTIFICATIVA' : 'FACTURA'}</div><b style="font-size:22px">${esc(f.numero)}</b><div>Fecha: ${fdate(f.fecha)}</div>${f.periodo_desde && f.periodo_hasta && (f.periodo_desde !== f.periodo_hasta || f.periodo_hasta !== f.fecha) ? `<div class="small">Operaciones: ${f.periodo_desde === f.periodo_hasta ? fdate(f.periodo_desde) : `${fdate(f.periodo_desde)} – ${fdate(f.periodo_hasta)}`}</div>` : ''}${agrupada ? `<div class="small muted">Órdenes ${esc(ordenes.map((o) => o.numero).join(', '))}</div>` : f.reparaciones ? `<div class="small muted">Orden ${esc(f.reparaciones.numero)}</div>` : ''}</div>
     </div>
     <div class="ih">

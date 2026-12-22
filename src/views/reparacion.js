@@ -1,4 +1,4 @@
-import { sb, state, esc, attr, ok, money, fdate, fdt, today, chip, ESTADOS_REP, nombreTecnico, tecnicoOpts, opt, toast, fail, modal, confirmar, puedeFacturar, esOficina, PERIODOS, volverA, botonVolver, puedeCambiarPrecios, esInventariable, udAbr, udNombre, numES } from '../lib.js';
+import { logoUrl, sb, state, esc, attr, ok, money, fdate, fdt, today, chip, ESTADOS_REP, nombreTecnico, tecnicoOpts, opt, toast, fail, modal, confirmar, puedeFacturar, esOficina, PERIODOS, volverA, botonVolver, puedeCambiarPrecios, esInventariable, udAbr, udNombre, numES } from '../lib.js';
 import { CONDICIONES_DEF, firmaPad } from './recepcion.js';
 import { I } from '../icons.js';
 import { avisoNotas, alertasVehiculo, buscadorPiezas } from './comun.js';
@@ -77,7 +77,7 @@ export async function render(el, params) {
     const cfg = state.config;
     T.innerHTML = `
     <section class="card print-area">
-      <div class="head"><div style="display:flex;gap:14px;align-items:center"><img src="./logo.png" alt="" style="width:60px;height:60px;border-radius:50%"><div><h2>Hoja de autorización de reparación</h2><div class="muted small">${esc(cfg.nombre_taller)}${cfg.cif ? ' · ' + esc(cfg.cif) : ''}${cfg.direccion ? ' · ' + esc(cfg.direccion) : ''}${cfg.telefono ? ' · ' + esc(cfg.telefono) : ''}</div></div></div>
+      <div class="head"><div style="display:flex;gap:14px;align-items:center"><img data-logo src="${logoUrl()}" alt="" style="width:60px;height:60px;border-radius:50%"><div><h2>Hoja de autorización de reparación</h2><div class="muted small">${esc(cfg.nombre_taller)}${cfg.cif ? ' · ' + esc(cfg.cif) : ''}${cfg.direccion ? ' · ' + esc(cfg.direccion) : ''}${cfg.telefono ? ' · ' + esc(cfg.telefono) : ''}</div></div></div>
         <div class="actions no-print"><button type="button" class="btn" data-print>${I.print} Imprimir</button></div></div>
       <div class="form">
         <div><div class="lbl">Orden</div>${esc(r.numero)} · ${fdt(r.fecha_entrada)}</div>
