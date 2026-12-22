@@ -107,7 +107,6 @@ export async function render(el, params) {
     const dias = []; for (let x = desde; x < hasta || new Date(x + 'T12:00:00').getDay() !== 1; x = addDays(x, 1)) dias.push(x);
     const siete = domingoConAlgo(dias);
     const ver = siete ? dias : dias.filter((x) => new Date(x + 'T12:00:00').getDay() !== 0);
-    const MAX = ver.length / (siete ? 7 : 6) > 5 ? 1 : 2; // los meses de 6 semanas, una cita por día para que quepa sin scroll
     cuerpo = `<div class="ag-mes" style="--dias:${siete ? 7 : 6}">
       ${DIAS.slice(0, siete ? 7 : 6).map((n) => `<div class="ag-dsem">${n}</div>`).join('')}
       ${ver.map((dia) => {
@@ -115,9 +114,9 @@ export async function render(el, params) {
         const cs = citasDia[dia] || [], en = entDia[dia] || [], fi = finDia[dia] || [];
         return `<div class="ag-celda ${fuera ? 'fuera' : ''} ${dia === today() ? 'today' : ''}">
           <div class="ag-cab"><a class="ag-num" href="${link({ v: 'dia', d: dia })}" aria-label="Ver el ${attr(fdatel(dia + 'T12:00:00'))}">${Number(dia.slice(8))}</a>
-          ${cs.length > MAX ? `<a class="ag-mas" href="${link({ v: 'dia', d: dia })}" title="Ver todas las citas del día">+${cs.length - MAX} más</a>` : ''}
+          <a class="ag-mas" href="${link({ v: 'dia', d: dia })}" title="Ver todas las citas del día" hidden></a>
           ${en.length || fi.length ? `<a class="ag-res" href="${link({ v: 'dia', d: dia })}" title="${en.length} ${en.length === 1 ? 'moto entró' : 'motos entraron'} · ${fi.length} ${fi.length === 1 ? 'reparación terminada' : 'reparaciones terminadas'}">${en.length ? `<span class="ent">↘ ${en.length}<em> ${en.length === 1 ? 'entrada' : 'entradas'}</em></span>` : ''}${fi.length ? `<span class="fin">✓ ${fi.length}<em> ${fi.length === 1 ? 'terminada' : 'terminadas'}</em></span>` : ''}</a>` : ''}</div>
-          ${cs.slice(0, MAX).map((c) => `<button type="button" class="ag-mini ${c.estado === 'cancelada' ? 'cancelada' : ''}" data-cita="${c.id}" style="--c:${attr(colorTecnico(c.tecnico_id))}">${ftime(c.inicio)} ${esc(c.clientes?.nombre || c.servicio || 'Cita')}</button>`).join('')}
+          <div class="ag-lista">${cs.map((c) => `<button type="button" class="ag-mini ${c.estado === 'cancelada' ? 'cancelada' : ''}" data-cita="${c.id}" style="--c:${attr(colorTecnico(c.tecnico_id))}">${ftime(c.inicio)} ${esc(c.clientes?.nombre || c.servicio || 'Cita')}</button>`).join('')}</div>
           ${activas(cs).length ? `<span class="ag-nc">${activas(cs).length} ${activas(cs).length === 1 ? 'cita' : 'citas'}</span>` : ''}
         </div>`;
       }).join('')}
@@ -177,6 +176,7 @@ export async function render(el, params) {
   ${cuerpo}`;
   pintarAvisoSync(el.querySelector('[data-sync]'), tec ? nombreTecnico(tec) : '');
 
+  if (vista === 'mes') ajustarMes(el);
   el.querySelector('[data-fecha]')?.addEventListener('change', (e) => { if (e.target.value) location.hash = link({ d: e.target.value }); });
   el.querySelectorAll('[data-ir]').forEach((s) => s.addEventListener('change', () => {
     const v = (k) => el.querySelector(`[data-ir="${k}"]`)?.value;
@@ -189,6 +189,48 @@ export async function render(el, params) {
   el.querySelector('[data-tec]').addEventListener('change', (e) => { location.hash = '#/agenda?' + new URLSearchParams({ d, v: vista, ...(e.target.value ? { t: e.target.value } : {}) }); });
   el.querySelectorAll('[data-cita]').forEach((b) => b.addEventListener('click', () => abrirCita(citas.find((c) => c.id == b.dataset.cita), () => render(el, params))));
   if (params.c) { const c = citas.find((x) => x.id == params.c); if (c && vista !== 'anio') abrirCita(c, () => render(el, params)); }
+}
+
+// Vista Mes en ordenador: el calendario ocupa justo el alto que queda en la pantalla
+// (sin scroll) y cada día enseña las citas que caben; las demás, en "+N más".
+let ajusteMes = null;
+function ajustarMes(el) {
+  const grid = el.querySelector('.ag-mes');
+  if (!grid) return;
+  const ajustar = () => {
+    if (!grid.isConnected) { window.removeEventListener('resize', ajusteMes); ajusteMes = null; return; }
+    const movil = window.matchMedia('(max-width: 720px)').matches;
+    const filas = grid.querySelectorAll('.ag-celda').length / (Number(getComputedStyle(grid).getPropertyValue('--dias')) || 6);
+    if (movil) { grid.style.height = ''; grid.style.gridTemplateRows = ''; }
+    else {
+      const main = grid.closest('.main');
+      const abajo = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 14;
+      const libre = window.innerHeight - grid.getBoundingClientRect().top - window.scrollY - abajo - 2;
+      grid.style.height = Math.max(libre, 22 + filas * 48) + 'px';
+      grid.style.gridTemplateRows = `auto repeat(${filas}, minmax(0, 1fr))`;
+      // Lo que aún sobresalga por abajo (márgenes del marco), se le quita al calendario
+      const sobra = document.documentElement.scrollHeight - window.innerHeight;
+      if (sobra > 0 && libre > 22 + filas * 48) grid.style.height = Math.max(libre - sobra, 22 + filas * 48) + 'px';
+    }
+    grid.querySelectorAll('.ag-celda').forEach((c) => {
+      const mas = c.querySelector('.ag-mas');
+      const lista = c.querySelector('.ag-lista');
+      if (!mas || !lista) return;
+      let ocultas = 0;
+      [...lista.children].forEach((b) => {
+        const fuera = !movil && (b.offsetLeft > 4 || b.offsetTop + b.offsetHeight > lista.clientHeight + 1);
+        b.style.visibility = fuera ? 'hidden' : '';
+        if (fuera) ocultas++;
+      });
+      mas.hidden = !ocultas;
+      mas.innerHTML = `+${ocultas}<em> más</em>`;
+    });
+  };
+  if (ajusteMes) window.removeEventListener('resize', ajusteMes);
+  ajusteMes = ajustar;
+  window.addEventListener('resize', ajusteMes);
+  ajustar();
+  document.fonts?.ready.then(ajustar); // con la letra ya cargada, los días miden distinto
 }
 
 export function abrirCita(c, recargar) {
