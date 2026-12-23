@@ -91,7 +91,9 @@ function alAviso(d) {
   } else if (d.estado === 'error') {
     if (!manual && !/instalar|descargar/.test(String(d.texto))) return;
     esperandoManual = false;
-    tarjeta(`<div class="fila">${icono('!', 'rojo')}<div class="txt"><b>${esc(String(d.texto || 'No se pudo actualizar'))}</b></div><button type="button" class="btn sm" data-cerrar>Cerrar</button></div>`)
+    // La app 1.4.0 culpaba siempre a internet; el fallo puede ser del servidor de actualizaciones.
+    const texto = /comprobar/.test(String(d.texto)) ? 'No se pudo comprobar si hay actualizaciones. Inténtalo más tarde.' : String(d.texto || 'No se pudo actualizar');
+    tarjeta(`<div class="fila">${icono('!', 'rojo')}<div class="txt"><b>${esc(texto)}</b></div><button type="button" class="btn sm" data-cerrar>Cerrar</button></div>`)
       .querySelector('[data-cerrar]').addEventListener('click', () => tarjeta(''));
   }
 }

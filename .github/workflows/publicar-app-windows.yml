@@ -1,7 +1,8 @@
 name: Preparar actualización de la app de Windows
 
 # Prepara una versión nueva de la app de Windows para que las apps instaladas se
-# actualicen solas. Solo se lanza a mano (pestaña Actions › "Run workflow", en main).
+# actualicen solas. Se lanza al subir una etiqueta "app-windows-vX.Y.Z" (la sube Claude
+# cuando Felix da el sí) o a mano desde Actions › "Run workflow" en main.
 #
 # 1. Compila el instalador y lo FIRMA con la clave de actualizaciones (secreto
 #    TAURI_SIGNING_PRIVATE_KEY y su contraseña TAURI_SIGNING_PRIVATE_KEY_PASSWORD).
@@ -11,6 +12,9 @@ name: Preparar actualización de la app de Windows
 # Mientras sea borrador, nadie recibe nada. Las apps se actualizan cuando el borrador
 # se publica (Releases › Edit › "Publish release"), y eso solo se hace con el sí de Felix.
 on:
+  push:
+    tags:
+      - 'app-windows-v*'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +23,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/app-windows-v')
     defaults:
       run:
         working-directory: apps/windows
@@ -55,6 +59,10 @@ jobs:
           Copy-Item $exe.FullName "salida/$nombre"
           Set-Content -NoNewline "salida/$nombre.sig" $sig
           $etiqueta = "app-windows-v$v"
+          # La etiqueta tiene que decir la misma versión que la app (tauri.conf.json).
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $etiqueta) {
+            Write-Error "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión de la app ($v)"; exit 1
+          }
           $notas = (Get-Content NOVEDADES.md -Raw).Trim()
           $json = [ordered]@{
             version = $v
@@ -75,7 +83,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete $env:ETIQUETA --yes --cleanup-tag 2>$null
+          # Si ya había un borrador de esta versión, se sustituye (la etiqueta se conserva).
+          gh release delete $env:ETIQUETA --yes 2>$null
           gh release create $env:ETIQUETA (Get-ChildItem salida/*).FullName `
             --draft --title "Gestión de Taller $env:VERSION (Windows)" `
             --notes-file NOVEDADES.md --target $env:GITHUB_SHA
