@@ -1,3 +1,2 @@
-- La app se actualiza sola: descarga las versiones nuevas sin molestar y las instala al cerrarla
-- Botón «Buscar actualizaciones» en el menú, debajo del usuario
-- Imprimir saca solo la hoja, en una ventana propia que se cierra sin cerrar el programa
+- «Buscar actualizaciones» dice «Todo al día» cuando no hay nada nuevo, sin culpar a internet
+- Primera versión que llega sola a las apps ya instaladas
