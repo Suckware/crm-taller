@@ -58,11 +58,11 @@ jobs:
           trap { Write-Host "::error title=Preparar::$($_.Exception.Message)"; exit 1 }
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          $sig = Get-Content "$($exe.FullName).sig" -Raw
+          $sig = Get-Content -LiteralPath "$($exe.FullName).sig" -Raw
           New-Item -ItemType Directory -Force salida | Out-Null
           $nombre = "Instalar-Gestion-de-Taller-$v.exe"
-          Copy-Item $exe.FullName "salida/$nombre"
-          Set-Content -NoNewline "salida/$nombre.sig" $sig
+          Copy-Item -LiteralPath $exe.FullName -Destination "salida/$nombre"
+          Set-Content -LiteralPath "salida/$nombre.sig" -Value $sig -NoNewline
           $etiqueta = "app-windows-v$v"
           $notas = (Get-Content NOVEDADES.md -Raw).Trim()
           $json = [ordered]@{
