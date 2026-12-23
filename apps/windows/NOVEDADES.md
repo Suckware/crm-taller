@@ -1,2 +1,3 @@
 - «Buscar actualizaciones» dice «Todo al día» cuando no hay nada nuevo, sin culpar a internet
 - Primera versión que llega sola a las apps ya instaladas
+- Más fiable al preparar cada versión

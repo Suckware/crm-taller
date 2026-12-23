@@ -48,10 +48,14 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --config src-tauri/tauri.actualizacion.conf.json
+        shell: pwsh
+        run: |
+          npx tauri build --config src-tauri/tauri.actualizacion.conf.json
+          if ($LASTEXITCODE) { Write-Host "::error title=Compilar::La compilación falló (código $LASTEXITCODE)"; exit 1 }
       - name: Preparar instalador, firma y latest.json
         shell: pwsh
         run: |
+          trap { Write-Host "::error title=Preparar::$($_.Exception.Message)"; exit 1 }
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           $sig = Get-Content "$($exe.FullName).sig" -Raw
@@ -80,13 +84,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          trap { Write-Host "::error title=Borrador::$($_.Exception.Message)"; exit 1 }
           # Si esta versión ya está publicada no se toca (hay que subir la versión).
-          # Si solo había un borrador, se sustituye.
-          $borrador = gh release view $env:ETIQUETA --json isDraft --jq .isDraft 2>$null
-          if ($borrador -eq 'false') { Write-Host "::warning title=Ya publicada::La versión $env:VERSION ya estaba publicada. Para otra, sube la versión."; exit 0 }
-          if ($borrador -eq 'true') { gh release delete $env:ETIQUETA --yes --cleanup-tag }
-          gh release create $env:ETIQUETA (Get-ChildItem salida/*).FullName `
-            --draft --title "Gestión de Taller $env:VERSION (Windows)" `
-            --notes-file NOVEDADES.md --target $env:GITHUB_SHA
+          # Si solo había un borrador, se sustituye. (La lista de versiones nunca da error.)
+          $previa = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json | Where-Object { $_.tag_name -eq $env:ETIQUETA } | Select-Object -First 1
+          if ($previa -and -not $previa.draft) { Write-Host "::warning title=Ya publicada::La versión $env:VERSION ya estaba publicada. Para otra, sube la versión."; exit 0 }
+          if ($previa) { gh api -X DELETE "repos/$env:GITHUB_REPOSITORY/releases/$($previa.id)" | Out-Null }
+          $archivos = (Get-ChildItem salida/*).FullName
+          gh release create $env:ETIQUETA @archivos --draft --title "Gestión de Taller $env:VERSION (Windows)" --notes-file NOVEDADES.md --target $env:GITHUB_SHA
+          if ($LASTEXITCODE) { Write-Host "::error title=Borrador::gh release create falló (código $LASTEXITCODE)"; exit 1 }
           Write-Host "::notice title=Borrador listo::Gestión de Taller $env:VERSION preparada como borrador. Se publica en Releases › Edit › Publish release."
 
