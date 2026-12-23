@@ -235,15 +235,20 @@ fn buscar_actualizacion(app: tauri::AppHandle, manual: bool) {
         };
         let u = match comprobar {
             Ok(Some(u)) => u,
-            Ok(None) => {
+            // Sin ninguna versión publicada todavía (GitHub contesta 404): también es estar al día.
+            Ok(None) | Err(tauri_plugin_updater::Error::ReleaseNotFound) => {
                 if manual {
                     avisar_web(&app, serde_json::json!({ "estado": "aldia", "version": env!("CARGO_PKG_VERSION") }));
                 }
                 return;
             }
-            Err(_) => {
+            Err(e) => {
                 if manual {
-                    avisar_web(&app, serde_json::json!({ "estado": "error", "texto": "No se pudo comprobar si hay actualizaciones. Mira la conexión a internet." }));
+                    let texto = match e {
+                        tauri_plugin_updater::Error::Reqwest(_) => "No se pudo conectar con el servidor de actualizaciones. Mira la conexión a internet.",
+                        _ => "No se pudo comprobar si hay actualizaciones. Inténtalo más tarde.",
+                    };
+                    avisar_web(&app, serde_json::json!({ "estado": "error", "texto": texto }));
                 }
                 return;
             }
