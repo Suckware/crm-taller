@@ -1,0 +1,81 @@
+name: Preparar actualización de la app de Windows
+
+# Prepara una versión nueva de la app de Windows para que las apps instaladas se
+# actualicen solas. Solo se lanza a mano (pestaña Actions › "Run workflow", en main).
+#
+# 1. Compila el instalador y lo FIRMA con la clave de actualizaciones (secreto
+#    TAURI_SIGNING_PRIVATE_KEY y su contraseña TAURI_SIGNING_PRIVATE_KEY_PASSWORD).
+# 2. Crea un BORRADOR de "release" en GitHub con el instalador, su firma (.sig) y
+#    latest.json, que es lo que consultan las apps instaladas.
+#
+# Mientras sea borrador, nadie recibe nada. Las apps se actualizan cuando el borrador
+# se publica (Releases › Edit › "Publish release"), y eso solo se hace con el sí de Felix.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    if: github.ref_name == 'main'
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+      - run: npm ci
+      - name: Comprobar que está la clave de firma
+        shell: pwsh
+        env:
+          CLAVE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:CLAVE) { Write-Error "Falta el secreto TAURI_SIGNING_PRIVATE_KEY (Settings › Secrets and variables › Actions)."; exit 1 }
+      - name: Compilar y firmar
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --config src-tauri/tauri.actualizacion.conf.json
+      - name: Preparar instalador, firma y latest.json
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          $sig = Get-Content "$($exe.FullName).sig" -Raw
+          New-Item -ItemType Directory -Force salida | Out-Null
+          $nombre = "Instalar-Gestion-de-Taller-$v.exe"
+          Copy-Item $exe.FullName "salida/$nombre"
+          Set-Content -NoNewline "salida/$nombre.sig" $sig
+          $etiqueta = "app-windows-v$v"
+          $notas = (Get-Content NOVEDADES.md -Raw).Trim()
+          $json = [ordered]@{
+            version = $v
+            notes = $notas
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sig.Trim()
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$etiqueta/$nombre"
+              }
+            }
+          }
+          $json | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM salida/latest.json
+          "VERSION=$v" >> $env:GITHUB_ENV
+          "ETIQUETA=$etiqueta" >> $env:GITHUB_ENV
+      - name: Crear el borrador de la versión
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete $env:ETIQUETA --yes --cleanup-tag 2>$null
+          gh release create $env:ETIQUETA (Get-ChildItem salida/*).FullName `
+            --draft --title "Gestión de Taller $env:VERSION (Windows)" `
+            --notes-file NOVEDADES.md --target $env:GITHUB_SHA

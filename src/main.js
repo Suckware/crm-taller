@@ -22,6 +22,7 @@ import * as almacen from './views/almacen.js';
 import * as facturacion from './views/facturacion.js';
 import * as config from './views/config.js';
 import { textoVersion } from './version.js';
+import { iniciarActualizaciones, buscarActualizaciones } from './actualizaciones.js';
 
 const app = document.getElementById('app');
 
@@ -74,7 +75,7 @@ function shell(active) {
       <div class="nav">${nav}</div>
       <div class="grow"></div>
       <button type="button" class="fijar" data-fijar title="Dejar el menú siempre abierto">${I.pin}<span>${menuFijo() ? 'Plegar el menú' : 'Fijar menú abierto'}</span></button>
-      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><small class="version">${esc(textoVersion())}</small></div>
+      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><button type="button" class="buscar-act" data-buscar-act>↻ Buscar actualizaciones</button><small class="version">${esc(textoVersion())}</small></div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
       <header class="topbar"><img data-logo src="${logoUrl()}" alt=""><b>${esc(cfg.nombre_taller)}</b><a href="#/config" style="color:#fff" aria-label="Configuración">${I.config.replace('<svg', '<svg width="22" height="22"')}</a><button type="button" data-salir>Salir</button></header>
@@ -84,6 +85,7 @@ function shell(active) {
     <nav class="bottomnav" aria-label="Accesos rápidos">${bottom}</nav>
   </div>`;
   app.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', () => salir()));
+  app.querySelector('[data-buscar-act]')?.addEventListener('click', () => buscarActualizaciones());
   menuPlegable();
   return document.getElementById('view');
 }
@@ -171,6 +173,8 @@ async function route() {
   window.scrollTo(0, 0);
 }
 // Se guarda la pantalla anterior para los botones "Volver"
+// Avisos de actualización (programa nuevo publicado y app de Windows).
+window.addEventListener('load', () => setTimeout(iniciarActualizaciones, 1500), { once: true });
 // La app de Windows avisa cuando termina de cambiar el icono del escritorio.
 window.addEventListener('sms-icono', (e) => {
   const d = e.detail || {};

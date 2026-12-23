@@ -1,6 +1,7 @@
 import { logoUrl, sb, state, esc, attr, ok, money, fdate, fdt, today, chip, ESTADOS_REP, nombreTecnico, tecnicoOpts, opt, toast, fail, modal, confirmar, puedeFacturar, esOficina, PERIODOS, volverA, botonVolver, puedeCambiarPrecios, esInventariable, udAbr, udNombre, numES } from '../lib.js';
 import { CONDICIONES_DEF, firmaPad } from './recepcion.js';
 import { I } from '../icons.js';
+import { imprimir } from '../imprimir.js';
 import { avisoNotas, alertasVehiculo, buscadorPiezas } from './comun.js';
 import { campoFecha, leerFecha, avisoOrden } from '../fechaFactura.js';
 
@@ -99,7 +100,7 @@ export async function render(el, params) {
           <canvas class="sig" data-sig aria-label="Zona de firma"></canvas>
           <div class="actions"><button type="button" class="btn sm" data-limpiar>Borrar</button><button type="button" class="btn pri" data-firmar>${I.sign} Guardar firma</button></div></div>`}
     </section>`;
-    T.querySelector('[data-print]').addEventListener('click', () => window.print());
+    T.querySelector('[data-print]').addEventListener('click', () => imprimir(T.querySelector('.print-area'), `Hoja de autorización ${r.numero}`));
     const c = T.querySelector('[data-sig]');
     if (c) {
       const pad = firmaPad(c);

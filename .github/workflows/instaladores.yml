@@ -31,7 +31,24 @@ jobs:
         with:
           workspaces: apps/windows/src-tauri
       - run: npm ci
-      - run: npm run build
+      # Se firma con la clave de actualizaciones (secretos del repositorio) para comprobar
+      # en cada PR que la firma funciona. Sin clave, se compila igual pero sin firmar.
+      - name: Compilar (y firmar si está la clave)
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            npx tauri build --config src-tauri/tauri.actualizacion.conf.json
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $sig = Get-ChildItem src-tauri/target/release/bundle/nsis/*.sig
+            if (-not $sig) { Write-Error "No se generó la firma"; exit 1 }
+            Write-Host "::notice title=Firma::Clave de actualizaciones correcta: instalador firmado ($($sig.Name))"
+          } else {
+            Write-Host "::warning title=Firma::Sin clave de firma: instalador sin firmar"
+            npm run build
+          }
       # Un único ejecutable, con nombre claro y la versión: "Instalar Gestion de Taller 1.2.1.exe".
       - name: Preparar el instalador
         shell: pwsh
@@ -58,13 +75,13 @@ jobs:
           if-no-files-found: ignore
       # Copia de las capturas en la rama del PR (carpeta capturas-ci/), para verlas
       # sin descargar el zip. Solo al lanzarlo a mano ("Run workflow") en una rama
-      # que no sea main; se borran antes de publicar.
+      # que no sea main, o en un PR con la etiqueta "capturas"; se borran antes de publicar.
       - name: Guardar capturas en la rama
-        if: github.event_name == 'workflow_dispatch' && github.ref_name != 'main'
+        if: (github.event_name == 'workflow_dispatch' && github.ref_name != 'main') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'capturas'))
         continue-on-error: true
         shell: pwsh
         env:
-          RAMA: ${{ github.ref_name }}
+          RAMA: ${{ github.head_ref || github.ref_name }}
         run: |
           if (-not (Test-Path capturas)) { exit 0 }
           Copy-Item -Recurse capturas $env:RUNNER_TEMP/capturas

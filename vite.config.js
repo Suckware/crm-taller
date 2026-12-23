@@ -11,8 +11,12 @@ function versionWeb() {
   return `${fecha} (${sha})`;
 }
 
+const VERSION = versionWeb();
+
 export default defineConfig({
   base: './',
-  define: { __VERSION_WEB__: JSON.stringify(versionWeb()) },
+  define: { __VERSION_WEB__: JSON.stringify(VERSION) },
+  // version.json: la web abierta lo consulta para saber si hay una publicación nueva.
+  plugins: [{ name: 'version-json', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: VERSION }) }); } }],
   build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 800 },
 });
