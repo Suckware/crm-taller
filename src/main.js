@@ -76,7 +76,7 @@ function shell(active) {
       <div class="nav">${nav}</div>
       <div class="grow"></div>
       <button type="button" class="fijar" data-fijar title="Dejar el menú siempre abierto">${I.pin}<span>${menuFijo() ? 'Plegar el menú' : 'Fijar menú abierto'}</span></button>
-      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><button type="button" class="buscar-act" data-buscar-act>↻ Buscar actualizaciones</button><small class="version">${esc(textoVersion())}</small></div>
+      <div class="me"><strong>${esc(state.perfil.nombre)}</strong><span>${esc(rolTxt)}</span><button type="button" data-salir>Cerrar sesión</button><button type="button" class="buscar-act" data-buscar-act>↻ Buscar actualizaciones</button>${textoVersion() ? `<small class="version">${esc(textoVersion())}</small>` : ''}</div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
       <header class="topbar"><img data-logo src="${logoUrl()}" alt=""><b>${esc(cfg.nombre_taller)}</b><a href="#/config" style="color:#fff" aria-label="Configuración">${I.config.replace('<svg', '<svg width="22" height="22"')}</a><button type="button" data-salir>Salir</button></header>
@@ -220,7 +220,7 @@ function renderLogin(msg = '') {
       <div class="err" role="alert">${esc(msg)}</div>
       <button class="btn pri" type="submit">Entrar</button>
       <button type="button" class="linkbtn" data-olvido>He olvidado mi contraseña</button>
-      <p class="version">${esc(textoVersion())}</p>
+      ${textoVersion() ? `<p class="version">${esc(textoVersion())}</p>` : ''}
     </form>
   </div></div>`;
   const ver = app.querySelector('[data-ver]');
