@@ -6,3 +6,6 @@ dist/
 .DS_Store
 *.key
 *.key.pub
+apps/windows/prueba/dist/
+apps/windows/prueba/resultado-*.json
+apps/windows/capturas-prueba/

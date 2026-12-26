@@ -179,7 +179,7 @@ async function route() {
 }
 // Se guarda la pantalla anterior para los botones "Volver"
 // Avisos de actualización (programa nuevo publicado y app de Windows).
-window.addEventListener('load', () => setTimeout(iniciarActualizaciones, 1500), { once: true });
+iniciarActualizaciones(); // escucha a la app desde el primer momento (ver app-windows.js)
 // La app de Windows avisa cuando termina de cambiar el icono del escritorio.
 window.addEventListener('sms-icono', (e) => {
   const d = e.detail || {};

@@ -14,6 +14,10 @@ tauri-plugin-opener = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
 tokio = { version = "1", features = ["time"] }
 
+[features]
+# Pruebas automáticas (GitHub Actions): abre una página de prueba local. No va en el instalador.
+prueba = []
+
 [profile.release]
 strip = true
 lto = true

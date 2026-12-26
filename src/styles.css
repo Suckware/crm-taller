@@ -889,3 +889,4 @@ tr.click:hover td { background: var(--accent-tint); }
 .u-gen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .u-gen[hidden] { display: none; }
 .u-gen code { font-size: 20px; letter-spacing: .06em; background: #F3F4F6; color: #111827; border-radius: 8px; padding: 8px 14px; user-select: all; }
+.act-aldia .ok.aviso { background: #FDF1E6; color: #7A3A0C; }

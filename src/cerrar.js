@@ -14,24 +14,14 @@
 //   gestiontaller://sesion/salir       → ya se cerró la sesión: cerrar la ventana
 import { esc, modal } from './lib.js';
 import { versionLista } from './actualizaciones.js';
+import { avisarApp as avisarAppWindows } from './app-windows.js';
 
 const appCierre = () => window.__SMS_APP__?.cierre === true;
 
-// Los avisos a la app van de uno en uno: dos enlaces seguidos podrían pisarse.
-const cola = [];
-let enviando = false;
+// Los avisos a la app van de uno en uno y solo con la página ya cargada (app-windows.js).
 function avisarApp(que) {
   if (!appCierre()) return;
-  cola.push(que);
-  if (enviando) return;
-  enviando = true;
-  const siguiente = () => {
-    const q = cola.shift();
-    if (!q) { enviando = false; return; }
-    location.href = `gestiontaller://sesion/${q}`;
-    setTimeout(siguiente, 60);
-  };
-  siguiente();
+  avisarAppWindows(`sesion/${que}`);
 }
 
 let ultimoEstado = null;
