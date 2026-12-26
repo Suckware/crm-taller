@@ -1,4 +1,4 @@
-# CRM de taller · Sergio Moto Sport
+# CRM de taller
 
 Aplicación web para la gestión de un taller de motos: agenda del personal, recepción con hoja de autorización firmada, órdenes de reparación (diagnóstico, piezas del almacén y horas por mecánico), almacén con proveedores y facturación con IGIC.
 
