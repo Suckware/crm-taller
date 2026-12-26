@@ -33,6 +33,7 @@ const CAMPOS = {
   iban: 'IBAN', iban_oculto: 'IBAN', titular: 'Titular', porcentaje: 'Porcentaje', forma_pago: 'Forma de pago',
   acceso_ios: 'Entra desde iPhone/iPad', acceso_android: 'Entra desde Android', acceso_windows: 'Entra desde Windows', acceso_otros: 'Entra desde otros equipos',
   ventanas: 'Ventanas', nivel: 'Permisos', tecnico: 'Sale como mecánico',
+  clave_cambiada_en: 'Contraseña puesta por el administrador', debe_cambiar_clave: 'Tiene que cambiar la contraseña al entrar',
 };
 const DINERO = new Set(['precio', 'importe', 'pvp', 'precio_compra', 'precio_hora', 'total', 'base', 'cuota', 'importe_max_autorizado']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

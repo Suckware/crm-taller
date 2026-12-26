@@ -1,3 +1,4 @@
-- Al pulsar el aspa de la ventana se cierra también la sesión, y antes se pregunta Sí / No
-- «Cerrar sesión» también pregunta antes de cerrar
-- Si hay una ventana abierta sin guardar, el aviso lo dice
+- El administrador puede poner la contraseña a cualquier usuario, aunque no tenga correo
+- Al ponerla, se cierra su sesión en todos sus equipos y, si quieres, tendrá que cambiarla al entrar
+- Botones «Quitar acceso» y «Dar acceso» en cada usuario, sin borrar su trabajo
+- Botón «+ Nuevo usuario» para dar de alta al personal desde Configuración
