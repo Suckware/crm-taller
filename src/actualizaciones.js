@@ -9,10 +9,13 @@
 //   · «Buscar actualizaciones» (menú lateral, bajo el usuario) lo comprueba al momento.
 import { VERSION_WEB } from './version.js';
 import { esc, modal } from './lib.js';
+import { avisarApp, trasCargar } from './app-windows.js';
 
 const CADA_CUANTO = 30 * 60_000;
 const appWindows = () => window.__SMS_APP__?.actualiza === true;
 let esperandoManual = false;
+let esperaManual = 0; // temporizador: si la app no contesta al botón, se dice igualmente
+const SIN_RESPUESTA = 20_000;
 let avisoWebCerrado = 0;
 let lista = ''; // versión de la app ya descargada, que se instalará al cerrar
 
@@ -20,7 +23,7 @@ let lista = ''; // versión de la app ya descargada, que se instalará al cerrar
 export const versionLista = () => lista;
 
 // Pide algo a la app de Windows (solo enlaces fijos, sin parámetros).
-function pedirApp(que) { if (appWindows()) location.href = `gestiontaller://actualizacion/${que}`; }
+function pedirApp(que) { if (appWindows()) avisarApp(`actualizacion/${que}`); }
 
 async function versionPublicada() {
   try {
@@ -43,8 +46,9 @@ function tarjeta(html, cls = '') {
 }
 const icono = (txt, cls = '') => `<span class="ico ${cls}" aria-hidden="true">${txt}</span>`;
 
-function avisoWebNueva() {
-  if (Date.now() - avisoWebCerrado < 60 * 60_000) return; // «Luego»: no se repite en una hora
+function avisoWebNueva(pedido = false) {
+  // «Luego»: no se repite solo en una hora; pulsando «Buscar actualizaciones», siempre.
+  if (!pedido && Date.now() - avisoWebCerrado < 60 * 60_000) return;
   const el = tarjeta(`<div class="fila">${icono('↻')}<div class="txt"><b>Hay mejoras nuevas en el programa</b><span>Termina lo que estés haciendo y pulsa Actualizar. Tarda unos segundos y no se pierde nada guardado.</span></div></div>
     <div class="botones"><button type="button" class="btn" data-luego>Luego</button><button type="button" class="btn pri" data-recargar>Actualizar</button></div>`, 'ancho');
   el.querySelector('[data-luego]').addEventListener('click', () => { avisoWebCerrado = Date.now(); tarjeta(''); });
@@ -63,11 +67,17 @@ function ventanaDisponible(d) {
   { cancelText: 'Más tarde', okText: 'Actualizar ahora', onOk: () => { pedirApp('instalar'); } });
 }
 
+// La app no ha contestado al botón: se dice, nunca se queda sin respuesta.
+function ventanaSinRespuesta() {
+  modal('Buscar actualizaciones', `<div class="act-aldia"><span class="ok aviso" aria-hidden="true">!</span><h3>No se ha podido comprobar ahora</h3><p>Cierra la app, vuelve a abrirla y prueba otra vez.</p></div>`, { cancelText: 'Cerrar' });
+}
+
 // Avisos que manda la app de Windows.
 function alAviso(d) {
   if (!d || typeof d !== 'object') return;
   const v = esc(String(d.version || ''));
   const manual = esperandoManual;
+  if (manual) clearTimeout(esperaManual); // la app ha contestado
   if (d.estado === 'descargando') {
     const pct = Math.max(0, Math.min(100, Number(d.pct) || 0));
     tarjeta(`<div class="fila">${icono('↓')}<div class="txt"><b>Descargando la versión ${v}</b><span>Puedes seguir trabajando con normalidad</span></div><b class="pct">${pct} %</b></div><div class="barra"><i style="width:${pct}%"></i></div>`);
@@ -85,12 +95,14 @@ function alAviso(d) {
     el.querySelector('[data-ya]').addEventListener('click', () => { marcar(); pedirApp('instalar'); });
   } else if (d.estado === 'disponible') {
     esperandoManual = false;
+    tarjeta('');
     ventanaDisponible(d);
   } else if (d.estado === 'aldia') {
     if (!manual) return;
     esperandoManual = false;
+    tarjeta('');
     // La app está al día: queda mirar si hay una publicación nueva del programa.
-    hayWebNueva().then((nueva) => (nueva ? avisoWebNueva() : ventanaAlDia(`App ${d.version}`)));
+    hayWebNueva().then((nueva) => (nueva ? avisoWebNueva(true) : ventanaAlDia(`App ${d.version}`)));
   } else if (d.estado === 'instalando') {
     tarjeta(`<div class="fila">${icono('↻')}<div class="txt"><b>Instalando la versión ${v}…</b><span>La app se cerrará y volverá a abrirse sola.</span></div></div>`);
   } else if (d.estado === 'error') {
@@ -105,8 +117,20 @@ function alAviso(d) {
 
 // Botón «Buscar actualizaciones».
 export async function buscarActualizaciones() {
-  if (appWindows()) { esperandoManual = true; pedirApp('buscar'); return; }
-  if (await hayWebNueva()) avisoWebNueva();
+  if (appWindows()) {
+    esperandoManual = true;
+    tarjeta(`<div class="fila">${icono('↻')}<div class="txt"><b>Buscando actualizaciones…</b><span>Un momento</span></div></div>`);
+    clearTimeout(esperaManual);
+    esperaManual = setTimeout(() => {
+      if (!esperandoManual) return;
+      esperandoManual = false;
+      tarjeta('');
+      ventanaSinRespuesta();
+    }, SIN_RESPUESTA);
+    pedirApp('buscar');
+    return;
+  }
+  if (await hayWebNueva()) avisoWebNueva(true);
   else ventanaAlDia('');
 }
 
@@ -122,9 +146,14 @@ function avisoTrasActualizar() {
   setTimeout(() => { if (el.isConnected && el.querySelector('[data-cerrar]')) tarjeta(''); }, 12_000);
 }
 
+// Se llama al arrancar, sin esperar a que cargue la página: así ningún aviso de la
+// app se pierde aunque la carga tarde o no llegue a terminar.
+let iniciado = false;
 export function iniciarActualizaciones() {
+  if (iniciado) return;
+  iniciado = true;
   window.addEventListener('sms-actualizacion', (e) => alAviso(e.detail));
-  avisoTrasActualizar();
-  pedirApp('estado'); // si ya estaba descargando o lista, que lo vuelva a contar
+  trasCargar(avisoTrasActualizar);
+  pedirApp('estado'); // si ya estaba descargando o lista, que lo vuelva a contar (sale al terminar de cargar)
   setInterval(async () => { if (await hayWebNueva()) avisoWebNueva(); }, CADA_CUANTO);
 }

@@ -3,7 +3,12 @@
 // dedicado, sin barra de direcciones.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(not(feature = "prueba"))]
 const URL_APP: &str = "https://suckware.github.io/crm-taller/";
+// Solo para las pruebas automáticas de GitHub (cargo build --features prueba): la app
+// abre una página de prueba local en vez del programa. Nunca va en el instalador.
+#[cfg(feature = "prueba")]
+const URL_APP: &str = "http://127.0.0.1:4321/";
 const ORIGEN_APP: &str = "https://suckware.github.io/";
 
 // Solo estos tipos de enlace se mandan al equipo (navegador, correo, teléfono,
@@ -207,6 +212,24 @@ fn instalar(app: &tauri::AppHandle, volver_a_abrir: bool) {
     }
 }
 
+#[cfg(not(feature = "prueba"))]
+fn comprobador(app: &tauri::AppHandle) -> tauri_plugin_updater::Result<tauri_plugin_updater::Updater> {
+    app.updater()
+}
+
+// Pruebas automáticas: con SMS_PRUEBA_DESDE=0.0.1 la app se comporta como si fuera esa
+// versión, para probar «hay versión nueva» con la última versión publicada de verdad.
+#[cfg(feature = "prueba")]
+fn comprobador(app: &tauri::AppHandle) -> tauri_plugin_updater::Result<tauri_plugin_updater::Updater> {
+    match std::env::var("SMS_PRUEBA_DESDE") {
+        Ok(desde) if !desde.is_empty() => app
+            .updater_builder()
+            .version_comparator(move |_, remota| remota.version.to_string() != desde)
+            .build(),
+        _ => app.updater(),
+    }
+}
+
 fn buscar_actualizacion(app: tauri::AppHandle, manual: bool) {
     use tauri::Manager;
     tauri::async_runtime::spawn(async move {
@@ -229,7 +252,7 @@ fn buscar_actualizacion(app: tauri::AppHandle, manual: bool) {
                 return;
             }
         }
-        let comprobar = match app.updater() {
+        let comprobar = match comprobador(&app) {
             Ok(up) => up.check().await,
             Err(e) => Err(e),
         };

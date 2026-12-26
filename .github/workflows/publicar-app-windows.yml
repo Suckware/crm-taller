@@ -22,7 +22,13 @@ permissions:
   contents: write
 
 jobs:
+  # Antes de preparar nada: la prueba de los avisos de actualización tiene que pasar.
+  prueba:
+    if: github.ref_name == 'main'
+    uses: ./.github/workflows/prueba-actualizaciones.yml
+
   windows:
+    needs: prueba
     runs-on: windows-latest
     if: github.ref_name == 'main'
     defaults:

@@ -1,0 +1,50 @@
+name: Prueba de actualizaciones (app de Windows)
+
+# Abre la app de Windows de verdad con una página de prueba y comprueba los avisos de
+# «Buscar actualizaciones»: al día, versión nueva, descargando, lista y actualizada.
+# Corre en cada PR que toque la web o la app, y antes de preparar cada versión nueva.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'apps/windows/**'
+      - 'package*.json'
+      - '.github/workflows/prueba-actualizaciones.yml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows/src-tauri
+          key: prueba
+      - run: npm ci
+      - name: Página de prueba (mismo código de la web)
+        run: npx vite build --config apps/windows/prueba/vite.config.js
+      - run: npm ci
+        working-directory: apps/windows
+      - name: Compilar la app de prueba
+        working-directory: apps/windows
+        run: npx tauri build --no-bundle --features prueba
+      - name: Probar los avisos
+        working-directory: apps/windows
+        shell: pwsh
+        run: ./prueba-actualizaciones.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Capturas-prueba-actualizaciones
+          path: apps/windows/capturas-prueba/*
+          if-no-files-found: ignore
