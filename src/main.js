@@ -11,6 +11,7 @@ import { montarCaptcha, MENSAJE_CAPTCHA } from './captcha.js';
 import { vigilarInactividad, marcarActividad, caducada } from './inactividad.js';
 import { activarCodigoPostal } from './cp.js';
 import { iniciarLatido, pararLatido, avisarCierre } from './sync.js';
+import { preguntarCerrarSesion, iniciarCierreApp, sesionAbiertaEnApp } from './cerrar.js';
 import * as panel from './views/panel.js';
 import * as agenda from './views/agenda.js';
 import * as cita from './views/cita.js';
@@ -84,7 +85,8 @@ function shell(active) {
     </div>
     <nav class="bottomnav" aria-label="Accesos rápidos">${bottom}</nav>
   </div>`;
-  app.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', () => salir()));
+  app.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', () => preguntarCerrarSesion(() => salir(), nombreSesion)));
+  sesionAbiertaEnApp(true);
   app.querySelector('[data-buscar-act]')?.addEventListener('click', () => buscarActualizaciones());
   menuPlegable();
   return document.getElementById('view');
@@ -137,9 +139,12 @@ async function salir(mensaje = '') {
   try { await sb.rpc('liberar_sesion'); } catch { /* sin conexión: caducará sola */ } // el usuario queda libre para otro dispositivo al momento
   await sb.auth.signOut();
   state.user = state.perfil = null;
+  document.querySelectorAll('.modal-bg').forEach((m) => m.remove()); // ninguna ficha queda encima de la entrada
   location.hash = '#/';
   renderLogin(mensaje);
 }
+const nombreSesion = () => state.perfil?.nombre || '';
+iniciarCierreApp(() => salir(), nombreSesion);
 const MSG_INACTIVIDAD = 'Se ha cerrado la sesión por inactividad. Vuelve a entrar.';
 
 function parseHash() {
@@ -201,6 +206,7 @@ function marcaLogin() {
 }
 
 function renderLogin(msg = '') {
+  sesionAbiertaEnApp(false);
   app.innerHTML = `
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form autocomplete="on" novalidate>

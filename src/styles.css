@@ -870,3 +870,9 @@ tr.click:hover td { background: var(--accent-tint); }
 .act-versiones b { font-size: 18px; }
 .act-h { margin: 14px 0 4px; font-size: 14px; }
 .act-notas { margin: 0; padding-left: 18px; line-height: 1.6; }
+
+/* Aviso «¿Cerrar sesión?» / «¿Cerrar sesión y salir?» (src/cerrar.js): ventana pequeña */
+.modal.modal-salir { max-width: 440px; }
+.aviso-salir-nota { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-soft); border-radius: 10px; padding: 9px 12px; font-size: 14px; margin-top: 8px; }
+.aviso-salir-nota.warn { background: #FDF1E6; color: #7A3A0C; }
+.aviso-salir-nota > span:first-child { font-weight: 800; }

@@ -1,3 +1,3 @@
-- «Buscar actualizaciones» dice «Todo al día» cuando no hay nada nuevo, sin culpar a internet
-- Primera versión que llega sola a las apps ya instaladas
-- Más fiable al preparar cada versión nueva
+- Al pulsar el aspa de la ventana se cierra también la sesión, y antes se pregunta Sí / No
+- «Cerrar sesión» también pregunta antes de cerrar
+- Si hay una ventana abierta sin guardar, el aviso lo dice

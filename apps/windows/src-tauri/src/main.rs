@@ -329,6 +329,67 @@ fn pedido_actualizacion(app: &tauri::AppHandle, que: &str) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Aspa de la ventana (y Alt+F4): con una sesión abierta no se cierra directamente.
+// Se pide a la web que pregunte «¿Cerrar sesión y salir?» (src/cerrar.js); con Sí, la
+// web cierra la sesión y avisa con gestiontaller://sesion/salir, y entonces se cierra
+// la ventana (y, si hay una versión nueva descargada, se instala como siempre).
+// Sin sesión (pantalla de entrada) el aspa cierra al momento. Si la web no contesta
+// (página colgada o sin cargar), un segundo clic en el aspa pasados 3 segundos cierra
+// igualmente: nunca se queda nadie sin poder cerrar.
+// ---------------------------------------------------------------------------
+#[derive(Default)]
+struct Cierre {
+    sesion: bool,
+    preguntado: Option<std::time::Instant>,
+    respondio: bool,
+    salir: bool,
+}
+struct EstadoCierre(Mutex<Cierre>);
+
+const SIN_RESPUESTA: std::time::Duration = std::time::Duration::from_secs(3);
+
+// true = se puede cerrar ya; false = se ha pedido a la web que pregunte.
+fn al_pulsar_aspa(ventana: &tauri::Window) -> bool {
+    use tauri::Manager;
+    let Some(estado) = ventana.app_handle().try_state::<EstadoCierre>() else { return true };
+    let Ok(mut c) = estado.0.lock() else { return true };
+    if c.salir || !c.sesion {
+        return true;
+    }
+    if let Some(t) = c.preguntado {
+        if !c.respondio && t.elapsed() >= SIN_RESPUESTA {
+            return true;
+        }
+    }
+    c.preguntado = Some(std::time::Instant::now());
+    c.respondio = false;
+    drop(c);
+    match ventana.app_handle().get_webview_window("principal") {
+        Some(v) => v.eval("window.dispatchEvent(new CustomEvent('sms-cerrar'))").is_err(),
+        None => true,
+    }
+}
+
+fn pedido_sesion(app: &tauri::AppHandle, que: &str) {
+    use tauri::Manager;
+    let Some(estado) = app.try_state::<EstadoCierre>() else { return };
+    let Ok(mut c) = estado.0.lock() else { return };
+    match que {
+        "/abierta" => c.sesion = true,
+        "/cerrada" => c.sesion = false,
+        "/preguntando" => c.respondio = true,
+        "/salir" => {
+            c.salir = true;
+            drop(c);
+            if let Some(v) = app.get_webview_window("principal") {
+                let _ = v.close();
+            }
+        }
+        _ => {}
+    }
+}
+
 // Ventana «Imprimir» que pide la web (src/imprimir.js). Va encima del programa
 // (ventana hija de la principal) y dentro solo se ve la hoja y la vista previa de
 // Windows. No puede ir a ninguna página ni abrir otras ventanas: su contenido lo
@@ -367,6 +428,14 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(EstadoAct(Mutex::new(Actualizacion::default())))
+        .manage(EstadoCierre(Mutex::new(Cierre::default())))
+        .on_window_event(|ventana, evento| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = evento {
+                if ventana.label() == "principal" && !al_pulsar_aspa(ventana) {
+                    api.prevent_close();
+                }
+            }
+        })
         .setup(|app| {
             use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
             let url: tauri::Url = URL_APP.parse().expect("URL válida");
@@ -399,7 +468,7 @@ fn main() {
                 .initialization_script(concat!(
                     "window.__SMS_APP__ = Object.freeze({ so: 'Windows', version: '",
                     env!("CARGO_PKG_VERSION"),
-                    "', icono: true, imprimir: true, actualiza: true });"
+                    "', icono: true, imprimir: true, actualiza: true, cierre: true });"
                 ))
                 // Enlaces fuera del taller (WhatsApp, correo, mapas…) se abren
                 // en el navegador o programa del equipo, no dentro de la app.
@@ -413,6 +482,8 @@ fn main() {
                             }
                         } else if destino.host_str() == Some("actualizacion") {
                             pedido_actualizacion(&app_icono, destino.path());
+                        } else if destino.host_str() == Some("sesion") {
+                            pedido_sesion(&app_icono, destino.path());
                         }
                         return false;
                     }
