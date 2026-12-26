@@ -57,7 +57,7 @@ export async function render(el, params) {
       if (a !== b) return toast('Las contraseñas no coinciden', true);
       if (a.length < 10 || !/[a-z]/.test(a) || !/[A-Z]/.test(a) || !/\d/.test(a)) return toast('La contraseña no es suficientemente segura', true);
       const { error } = await sb.auth.updateUser({ password: a });
-      if (error) fail(error); else { toast('Contraseña cambiada'); T.querySelector('#pw1').value = T.querySelector('#pw2').value = ''; }
+      if (error) fail(error); else { try { await sb.rpc('clave_puesta_por_mi'); } catch { /* no pasa nada */ } toast('Contraseña cambiada'); T.querySelector('#pw1').value = T.querySelector('#pw2').value = ''; }
     });
     return;
   }
@@ -374,7 +374,7 @@ export async function render(el, params) {
     const conectado = (p) => {
       const x = ses[p.id];
       if (!x || !x.activa) return '<span class="muted small">No</span>';
-      return `<span class="chip ok">${esc(x.dispositivo || 'Conectado')}</span><div class="muted small">desde ${esc(fdt(x.desde))}</div>`
+      return `<span class="chip ok">${esc(x.dispositivo || 'Conectado')}</span><div class="muted small">desde ${esc(fdt(x.desde).slice(-5))}</div>`
         + (p.id === state.perfil.id ? '' : `<button type="button" class="btn sm" data-cerrar="${attr(p.id)}" style="margin-top:4px">Cerrar sesión</button>`);
     };
     const dispTxt = (p) => {
@@ -386,8 +386,13 @@ export async function render(el, params) {
     T.innerHTML = `<section class="card"><h2>Usuarios del taller</h2>
       <p class="muted small" style="margin:0">Cada usuario solo puede estar abierto en un dispositivo a la vez. Si un equipo se queda con la sesión abierta, puedes cerrarla aquí (o se libera sola tras 10 minutos sin uso).</p>
       <p class="muted small" style="margin:0">Cada persona entra con su usuario y contraseña. Lo que ve cada uno lo decide su rol (pestaña <a href="#/config?t=roles">Roles y ventanas</a>). En "Dispositivos" eliges desde qué equipos puede entrar: si le quitas uno mientras está conectado desde él, se queda fuera al momento.</p>
-      <div class="tablewrap"><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Dispositivos</th><th>Cierre sin uso</th><th class="right">€/hora</th><th>Color</th><th>Estado</th><th>Conectado</th><th></th></tr></thead>
-      <tbody>${P.map((p) => `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.usuario)}</td><td>${correos[p.id] ? esc(correos[p.id]) : '<span class="muted small">Sin correo</span>'}</td><td>${esc(nombreRol(p.rol))}</td><td>${dispTxt(p)}</td><td>${esc(textoMinutos(minutosValidos(p.inactividad_min)))}</td><td class="right num">${money(p.precio_hora)}</td><td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${attr(hex(p.color, '#1F3A6E'))}"></span></td><td>${p.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip bad">Sin acceso</span>'}</td><td>${conectado(p)}</td><td class="right"><button type="button" class="btn sm" data-e="${p.id}">Editar</button></td></tr>`).join('')}</tbody></table></div></section>`;
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 2px"><button type="button" class="btn pri" data-nuevo-u>+ Nuevo usuario</button></div>
+      <div class="u-cards">${P.map((p) => `<div class="u-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(p.nombre)}</b>${p.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip bad">Sin acceso</span>'}</div>
+        <div class="muted small">${esc(p.usuario)} · ${esc(nombreRol(p.rol))} · ${correos[p.id] ? esc(correos[p.id]) : 'Sin correo'}${ses[p.id]?.activa ? ` · conectado en ${esc(ses[p.id].dispositivo)}` : ''}</div>
+        <div class="bts"><button type="button" class="btn sm" data-e="${p.id}">Editar</button><button type="button" class="btn sm" data-clave="${p.id}">🔑 Contraseña</button>${p.id === state.perfil.id ? '' : p.activo ? `<button type="button" class="btn sm" data-acceso="${p.id}" style="color:var(--bad)">Quitar acceso</button>` : `<button type="button" class="btn sm" data-acceso="${p.id}" style="color:var(--ok)">Dar acceso</button>`}</div></div>`).join('')}</div>
+      <div class="tablewrap u-tabla"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Dispositivos</th><th>Estado</th><th>Conectado</th><th></th></tr></thead>
+      <tbody>${P.map((p) => `<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:${attr(hex(p.color, '#1F3A6E'))}"></span><b>${esc(p.nombre)}</b><div class="muted small">${esc(p.usuario)} · ${esc(nombreRol(p.rol))} · ${money(p.precio_hora)}/h</div></td><td>${correos[p.id] ? esc(correos[p.id]) : '<span class="muted small">Sin correo</span>'}</td><td>${dispTxt(p)}</td><td>${p.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip bad">Sin acceso</span>'}</td><td>${conectado(p)}</td><td class="right"><div style="display:flex;flex-direction:column;gap:4px;align-items:stretch"><button type="button" class="btn sm" data-e="${p.id}">Editar</button><button type="button" class="btn sm" data-clave="${p.id}">🔑 Contraseña</button>${p.id === state.perfil.id ? '' : p.activo ? `<button type="button" class="btn sm" data-acceso="${p.id}" style="color:var(--bad)">Quitar acceso</button>` : `<button type="button" class="btn sm" data-acceso="${p.id}" style="color:var(--ok)">Dar acceso</button>`}</div></td></tr>`).join('')}</tbody></table></div></section>`;
+    usuariosAdmin(T, P, correos, ses, recargar);
     T.querySelectorAll('[data-cerrar]').forEach((b) => b.addEventListener('click', () => {
       const p = P.find((x) => x.id === b.dataset.cerrar);
       modal('Cerrar sesión', `<p style="margin:0">¿Cerrar la sesión de <b>${esc(p.nombre)}</b> en <b>${esc(ses[p.id]?.dispositivo || 'su dispositivo')}</b>? Si está trabajando en ese momento, perderá lo que no haya guardado.</p>`, {
@@ -544,3 +549,147 @@ async function tabCorreo(T) {
 const cfgNombre = () => state.config?.nombre_taller || 'Taller';
 
 function route2() { window.dispatchEvent(new HashChangeEvent('hashchange')); }
+
+// ---------- El administrador pone contraseñas, quita o da acceso y crea usuarios ----------
+// La contraseña la pone el servidor (función admin-usuarios), que comprueba que
+// quien llama es administrador. Aquí nunca se guarda ni se vuelve a ver.
+const REGLA = 'Mínimo 10 caracteres, con mayúsculas, minúsculas y números.';
+const claveValida = (a) => a.length >= 10 && a.length <= 128 && /[a-z]/.test(a) && /[A-Z]/.test(a) && /\d/.test(a);
+// Sin letras que se confunden al dictarla (0/O, 1/l/I)
+function generarClave() {
+  const may = 'ABCDEFGHJKLMNPQRSTUVWXYZ', min = 'abcdefghijkmnpqrstuvwxyz', num = '23456789', todo = may + min + num;
+  const r = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  let c = r(may) + r(min) + r(num);
+  for (let i = 0; i < 9; i++) c += r(todo);
+  return c.split('').sort(() => crypto.getRandomValues(new Uint8Array(1))[0] - 128).join('').replace(/^(.{4})(.{4})/, '$1-$2-');
+}
+function bloqueClave() {
+  return `<fieldset class="full u-clave"><legend class="small">Contraseña</legend>
+    <div class="u-modos"><label class="check"><input type="radio" name="modo" value="yo" checked> La escribo yo</label><label class="check"><input type="radio" name="modo" value="gen"> Generar una</label></div>
+    <div data-yo class="form" style="margin:0"><div class="field"><label for="f-pw1">Nueva contraseña</label><input id="f-pw1" type="password" autocomplete="new-password" maxlength="128"></div>
+    <div class="field"><label for="f-pw2">Repetir</label><input id="f-pw2" type="password" autocomplete="new-password" maxlength="128"></div></div>
+    <div data-gen class="u-gen" hidden><code data-codigo></code><button type="button" class="btn sm" data-copiar>Copiar</button><button type="button" class="btn sm" data-otra>Otra</button></div>
+    <p class="muted small" style="margin:6px 0 0">${REGLA}</p></fieldset>
+    <label class="check full"><input type="checkbox" name="cambiar" checked> <span>Que la cambie al entrar<br><span class="muted small">Entra una vez con esta y el programa le pide poner la suya.</span></span></label>`;
+}
+// Engancha el bloque de contraseña y devuelve cómo leerla (o lanza un error claro)
+function montarClave(root) {
+  const cod = root.querySelector('[data-codigo]');
+  const gen = () => root.querySelector('[name=modo]:checked').value === 'gen';
+  const pintar = () => {
+    root.querySelector('[data-yo]').style.display = gen() ? 'none' : '';
+    root.querySelector('[data-gen]').hidden = !gen();
+    if (gen() && !cod.textContent) cod.textContent = generarClave();
+  };
+  root.querySelectorAll('[name=modo]').forEach((r) => r.addEventListener('change', pintar));
+  root.querySelector('[data-otra]').addEventListener('click', () => { cod.textContent = generarClave(); });
+  root.querySelector('[data-copiar]').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(cod.textContent); toast('Contraseña copiada'); } catch { toast('No se ha podido copiar: apúntala a mano', true); }
+  });
+  pintar();
+  return () => {
+    if (gen()) return { clave: cod.textContent, generada: true, cambiar: root.querySelector('[name=cambiar]').checked };
+    const a = root.querySelector('#f-pw1').value, b = root.querySelector('#f-pw2').value;
+    if (a !== b) throw new Error('Las contraseñas no coinciden');
+    if (!claveValida(a)) throw new Error('La contraseña no es suficientemente segura. ' + REGLA);
+    return { clave: a, generada: false, cambiar: root.querySelector('[name=cambiar]').checked };
+  };
+}
+async function llamarAdmin(body) {
+  const { data, error } = await sb.functions.invoke('admin-usuarios', { body });
+  if (error) throw new Error('No se ha podido conectar con el servidor. Inténtalo de nuevo.');
+  if (!data?.ok) throw new Error(data?.error || 'No se ha podido hacer');
+  return data;
+}
+// Después de guardar una contraseña generada, se enseña para dársela a la persona
+function mostrarClave(nombre, usuario, clave, cambiar) {
+  modal('Contraseña puesta', `<p style="margin:0">Dale estos datos a <b>${esc(nombre)}</b>:</p>
+    <div class="u-gen" style="margin-top:10px"><span>Usuario: <b>${esc(usuario)}</b></span></div>
+    <div class="u-gen" style="margin-top:6px"><span>Contraseña:</span><code>${esc(clave)}</code><button type="button" class="btn sm" data-copiar>Copiar</button></div>
+    <p class="muted small" style="margin:10px 0 0">${cambiar ? 'Al entrar, el programa le pedirá que ponga la suya.' : 'Se queda con esta contraseña hasta que la cambie en Mi perfil.'} Cuando cierres esta ventana ya no se podrá volver a ver.</p>`, { cancelText: 'Cerrar' });
+  document.querySelector('.modal-bg:last-child [data-copiar]')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(clave); toast('Contraseña copiada'); } catch { toast('No se ha podido copiar: apúntala a mano', true); }
+  });
+}
+function ponerClave(p, ses, correos) {
+  const s = ses[p.id];
+  const m = modal(`Cambiar la contraseña de ${p.nombre}`, `<div class="form">
+    <p class="full" style="margin:0">Usuario: <b>${esc(p.usuario)}</b> · ${correos[p.id] ? `Correo: <b>${esc(correos[p.id])}</b>` : '<span class="chip">Sin correo</span>'}</p>
+    ${bloqueClave()}
+    <div class="aviso full" style="margin:0"><span>Al guardar se <strong>cierra su sesión en todos sus equipos</strong>${s && s.activa ? ` (ahora está conectado en <strong>${esc(s.dispositivo || 'un equipo')}</strong>; perderá lo que no haya guardado)` : ''}. La contraseña antigua deja de valer al momento.</span></div>
+    <p class="muted small full" style="margin:0">La contraseña actual no se puede ver porque se guarda cifrada; solo se puede poner otra. Queda apuntado en el Registro de cambios quién la cambió y cuándo, nunca la contraseña.</p></div>`, {
+    okText: 'Cambiar contraseña',
+    onOk: async () => {
+      const c = leer();
+      await llamarAdmin({ accion: 'clave', user_id: p.id, clave: c.clave, cambiar: c.cambiar });
+      toast(`Contraseña cambiada. Sesión de ${p.nombre} cerrada.`);
+      recargarUsuarios();
+      if (c.generada) mostrarClave(p.nombre, p.usuario, c.clave, c.cambiar);
+    },
+  });
+  const leer = montarClave(m);
+}
+let recargarUsuarios = () => {};
+function usuariosAdmin(T, P, correos, ses, recargar) {
+  recargarUsuarios = recargar;
+  T.querySelectorAll('[data-clave]').forEach((b) => b.addEventListener('click', () => {
+    const p = P.find((x) => x.id === b.dataset.clave);
+    if (p.id === state.perfil.id) { location.hash = '#/config?t=perfil'; toast('Tu propia contraseña se cambia aquí, en Mi perfil'); return; }
+    ponerClave(p, ses, correos);
+  }));
+  T.querySelectorAll('[data-acceso]').forEach((b) => b.addEventListener('click', () => {
+    const p = P.find((x) => x.id === b.dataset.acceso);
+    if (p.activo) {
+      modal(`Quitar el acceso a ${p.nombre}`, `<p style="margin:0">No podrá entrar desde ningún equipo. Si está conectado ahora, se queda fuera en menos de un minuto.</p>
+        <p style="margin:10px 0 0">Su trabajo <b>no se borra</b>: citas, reparaciones, horas apuntadas e historial siguen igual. Puedes devolverle el acceso cuando quieras, con su misma contraseña.</p>
+        <p class="muted small" style="margin:10px 0 0">Mientras no tenga acceso, no cuenta como usuario activo de la licencia.</p>`, {
+        okText: 'Quitar acceso',
+        onOk: async () => {
+          ok(await sb.from('perfiles').update({ activo: false }).eq('id', p.id));
+          if (ses[p.id]) { try { ok(await sb.rpc('cerrar_sesion_de', { p_user: p.id })); } catch { /* se queda fuera igual en el siguiente latido */ } }
+          toast(`${p.nombre} ya no puede entrar`); recargarUsuarios();
+        },
+      });
+    } else {
+      const m = modal(`Dar acceso a ${p.nombre}`, `<p style="margin:0">Podrá volver a entrar con su usuario <b>${esc(p.usuario)}</b>.</p>
+        <label class="check" style="margin-top:12px"><input type="checkbox" name="nueva"> Ponerle también una contraseña nueva</label>`, {
+        okText: 'Dar acceso',
+        onOk: async () => {
+          const nueva = m.querySelector('[name=nueva]').checked;
+          ok(await sb.from('perfiles').update({ activo: true }).eq('id', p.id));
+          toast(`${p.nombre} ya puede entrar`); recargarUsuarios();
+          if (nueva) ponerClave({ ...p, activo: true }, {}, correos);
+        },
+      });
+    }
+  }));
+  T.querySelector('[data-nuevo-u]')?.addEventListener('click', () => {
+    const rolDef = state.roles.find((r) => r.clave === 'mecanico') ? 'mecanico' : state.roles.find((r) => r.nivel !== 'admin')?.clave;
+    const m = modal('Nuevo usuario', `<div class="form">${field('Nombre', 'nombre', '', 'text', 'maxlength="80" placeholder="Nombre y apellido" required')}
+      ${field('Usuario (para entrar)', 'usuario', '', 'text', 'maxlength="40" placeholder="ej. pedro" autocapitalize="none" autocomplete="off" spellcheck="false" required')}
+      <div class="field"><label for="f-rol2">Rol</label><select id="f-rol2" name="rol">${state.roles.map((r) => opt(r.clave, r.nombre, rolDef)).join('')}</select></div>
+      ${field('Correo (opcional, para recuperar la contraseña)', 'correo', '', 'email', 'maxlength="120" autocomplete="off"')}
+      ${field('Precio por hora (€)', 'precio_hora', state.config?.precio_hora ?? 45, 'number', 'min="0" step="0.5"')}
+      <div class="field"><label for="f-color2">Color en la agenda</label><input id="f-color2" type="color" name="color" value="#1F3A6E" style="padding:4px"></div>
+      ${bloqueClave()}
+      <fieldset class="full u-clave"><legend class="small">Puede entrar desde</legend>
+        <div class="u-modos">${DISPOSITIVOS.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}" checked> ${esc(t)}</label>`).join('')}</div></fieldset>
+      <p class="muted small full" style="margin:0">Entrará escribiendo su usuario y la contraseña. Si la licencia no permite más usuarios activos, te avisará.</p></div>`, {
+      okText: 'Crear usuario',
+      onOk: async (root) => {
+        const o = formData(root);
+        const usuario = String(o.usuario || '').trim().toLowerCase();
+        if (!o.nombre) throw new Error('Escribe el nombre');
+        if (!/^[a-z0-9._-]{2,40}$/.test(usuario)) throw new Error('El usuario solo puede llevar letras sin acentos, números, punto, guion o guion bajo (de 2 a 40)');
+        if (!DISPOSITIVOS.some(([k]) => o[k])) throw new Error('Marca al menos un dispositivo');
+        const c = leer();
+        await llamarAdmin({ accion: 'alta', usuario, nombre: o.nombre, rol: o.rol, correo: o.correo || '', precio_hora: Number(o.precio_hora) || 0,
+          color: hex(o.color, '#1F3A6E'), clave: c.clave, cambiar: c.cambiar, ...Object.fromEntries(DISPOSITIVOS.map(([k]) => [k, !!o[k]])) });
+        toast(`Usuario ${usuario} creado`);
+        recargarUsuarios();
+        if (c.generada) mostrarClave(o.nombre, usuario, c.clave, c.cambiar);
+      },
+    });
+    const leer = montarClave(m);
+  });
+}

@@ -333,8 +333,10 @@ function renderOlvido(usuario = '') {
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
       <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
+      <span class="candado" aria-hidden="true">${I.candado}</span>
       <h1>Recuperar la contraseña</h1>
       <p class="muted small">Escribe tu usuario. Te enviaremos un enlace al correo que tengas registrado en el taller.</p>
+      <p class="aviso" style="margin:0">Si no tienes correo, pídele al administrador que te ponga una contraseña nueva.</p>
       <div class="field"><label for="u">Usuario</label><input id="u" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60" value="${attr(usuario.replace(/@.*$/, ''))}"></div>
       <div class="captcha" data-captcha></div>
       <div class="err" role="alert"></div>
@@ -365,6 +367,45 @@ function renderOlvido(usuario = '') {
   f.usuario.focus();
 }
 
+// El administrador le puso una contraseña provisional: antes de entrar elige la suya.
+function renderPonTuClave(perfil, session) {
+  app.innerHTML = `
+  <div class="login">${marcaLogin()}<div class="login-caja">
+    <form novalidate>
+      <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
+      <span class="candado" aria-hidden="true">${I.candado}</span>
+      <h1>Pon tu contraseña</h1>
+      <p class="muted small" style="margin:0">Hola, <b>${esc(perfil.nombre)}</b>. El administrador te ha puesto una contraseña provisional. Elige ahora la tuya para seguir.</p>
+      <div class="field"><label for="pw1">Nueva contraseña</label><input id="pw1" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></div>
+      <div class="field"><label for="pw2">Repetir</label><input id="pw2" type="password" autocomplete="new-password" required maxlength="128"></div>
+      <p class="muted small" style="margin:0">Mínimo 10 caracteres, con mayúsculas, minúsculas y números. Tiene que ser distinta de la provisional.</p>
+      <div class="err" role="alert"></div>
+      <button class="btn pri" type="submit">Guardar y entrar</button>
+      <button type="button" class="linkbtn" data-salir>Salir</button>
+    </form>
+  </div></div>`;
+  const f = app.querySelector('form');
+  f.querySelector('[data-salir]').addEventListener('click', () => salir());
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit]'); const err = f.querySelector('.err');
+    const a = f.querySelector('#pw1').value, b = f.querySelector('#pw2').value;
+    if (a !== b) { err.textContent = 'Las contraseñas no coinciden.'; return; }
+    if (a.length < 10 || !/[a-z]/.test(a) || !/[A-Z]/.test(a) || !/\d/.test(a)) { err.textContent = 'La contraseña no es suficientemente segura.'; return; }
+    btn.disabled = true; btn.textContent = 'Guardando…'; err.textContent = '';
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) {
+      btn.disabled = false; btn.textContent = 'Guardar y entrar';
+      err.textContent = /same|different/i.test(error.message) ? 'Tiene que ser distinta de la provisional.' : /weak|short|password/i.test(error.message) ? 'La contraseña no es suficientemente segura.' : 'No se ha podido guardar. Inténtalo de nuevo.';
+      return;
+    }
+    try { await sb.rpc('clave_puesta_por_mi'); } catch { /* se volverá a pedir la próxima vez */ }
+    toast('Contraseña guardada');
+    await arrancar(session);
+  });
+  f.querySelector('#pw1').focus();
+}
+
 // Pantalla del enlace del correo (?clave=...). El enlace solo se usa al pulsar el botón,
 // así los programas de correo que abren enlaces solos no lo gastan.
 function renderNuevaClave(tokenHash) {
@@ -373,6 +414,7 @@ function renderNuevaClave(tokenHash) {
   <div class="login">${marcaLogin()}<div class="login-caja">
     <form novalidate>
       <img class="logo" data-logo src="${logoUrl()}" alt="Logo del taller">
+      <span class="candado" aria-hidden="true">${I.candado}</span>
       <h1>Nueva contraseña</h1>
       <div class="field"><label for="pw1">Nueva contraseña</label><input id="pw1" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></div>
       <div class="field"><label for="pw2">Repetir</label><input id="pw2" type="password" autocomplete="new-password" required maxlength="128"></div>
@@ -404,6 +446,7 @@ function renderNuevaClave(tokenHash) {
       return;
     }
     limpiarUrl();
+    try { await sb.rpc('clave_puesta_por_mi'); } catch { /* se volverá a pedir al entrar */ }
     let r;
     try { r = await ocuparSesion('reclamar_sesion'); } catch { r = { estado: 'error' }; }
     if (r.estado !== 'ok') {
@@ -431,6 +474,7 @@ async function arrancar(session) {
   // Si se dejó la sesión abierta y ha pasado su tiempo sin uso, hay que entrar otra vez
   if (caducada(perfil.inactividad_min)) { state.perfil = perfil; await salir(MSG_INACTIVIDAD); return; }
   state.perfil = perfil;
+  if (perfil.debe_cambiar_clave) { renderPonTuClave(perfil, session); return; }
   try { await cargarComunes(); } catch (e) {
     // Si no se llega a entrar, se libera la sesión reservada: así no bloquea el siguiente intento
     state.perfil = null;

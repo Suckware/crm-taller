@@ -876,3 +876,16 @@ tr.click:hover td { background: var(--accent-tint); }
 .aviso-salir-nota { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-soft); border-radius: 10px; padding: 9px 12px; font-size: 14px; margin-top: 8px; }
 .aviso-salir-nota.warn { background: #FDF1E6; color: #7A3A0C; }
 .aviso-salir-nota > span:first-child { font-weight: 800; }
+
+/* Configuración › Usuarios: tarjetas en el móvil y bloque de contraseña (1.4.3) */
+.u-cards { display: none; }
+@media (max-width: 760px) { .u-tabla { display: none; } .u-cards { display: flex; flex-direction: column; gap: 10px; } }
+.u-card { border: 1px solid var(--line, #e5e7eb); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.u-card .bts { display: flex; flex-wrap: wrap; gap: 6px; }
+.u-card .bts .btn { flex: 1 1 30%; }
+.u-clave { border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.u-clave legend { padding: 0 6px; }
+.u-modos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 8px; }
+.u-gen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.u-gen[hidden] { display: none; }
+.u-gen code { font-size: 20px; letter-spacing: .06em; background: #F3F4F6; color: #111827; border-radius: 8px; padding: 8px 14px; user-select: all; }
