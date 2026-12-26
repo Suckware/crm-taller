@@ -46,7 +46,8 @@ foreach ($escenario in 'control', 'aldia', 'nueva') {
   $r.vistos | ForEach-Object { Write-Host "  visto: $_" }
   if ($r.errores.Count) { $r.errores | ForEach-Object { Write-Host "  error: $_" } }
   if ($r.ok) {
-    Write-Host "::notice title=Prueba $escenario::Correcta"
+    $todo = ($r.comprobaciones.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '
+    Write-Host "::notice title=Prueba $escenario::Correcta ($todo)"
   } else {
     $mal = ($r.comprobaciones.PSObject.Properties | Where-Object { -not $_.Value } | ForEach-Object { $_.Name }) -join ', '
     Write-Host "::error title=Prueba $escenario::Falla: $mal $($r.errores -join ' | ')"
