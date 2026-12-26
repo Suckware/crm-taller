@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     if (b.accion === "alta") {
       const usuario = String(b.usuario ?? "").trim().toLowerCase();
       if (!/^[a-z0-9._-]{2,40}$/.test(usuario)) throw new Aviso("El usuario solo puede llevar letras sin acentos, números, punto, guion o guion bajo (de 2 a 40)");
-      const { data: ya } = await admin.from("perfiles").select("id").ilike("usuario", usuario).maybeSingle();
+      const { data: ya } = await admin.from("perfiles").select("id").eq("usuario", usuario).maybeSingle();
       if (ya) throw new Aviso("Ya hay un usuario con ese nombre de usuario");
       const { data: nuevo, error: e1 } = await admin.auth.admin.createUser({
         email: `${usuario}@${DOMINIO_USUARIOS}`, password: clave, email_confirm: true,
