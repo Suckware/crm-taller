@@ -14,6 +14,10 @@ const CADA_CUANTO = 30 * 60_000;
 const appWindows = () => window.__SMS_APP__?.actualiza === true;
 let esperandoManual = false;
 let avisoWebCerrado = 0;
+let lista = ''; // versión de la app ya descargada, que se instalará al cerrar
+
+// Para el aviso del aspa: «Al salir se instalará la versión…».
+export const versionLista = () => lista;
 
 // Pide algo a la app de Windows (solo enlaces fijos, sin parámetros).
 function pedirApp(que) { if (appWindows()) location.href = `gestiontaller://actualizacion/${que}`; }
@@ -69,6 +73,7 @@ function alAviso(d) {
     tarjeta(`<div class="fila">${icono('↓')}<div class="txt"><b>Descargando la versión ${v}</b><span>Puedes seguir trabajando con normalidad</span></div><b class="pct">${pct} %</b></div><div class="barra"><i style="width:${pct}%"></i></div>`);
   } else if (d.estado === 'lista') {
     esperandoManual = false;
+    lista = String(d.version || '').slice(0, 30);
     let visto = '';
     try { visto = localStorage.getItem('act-lista-vista') || ''; } catch { /* sin almacenamiento */ }
     if (manual || d.manual) { tarjeta(''); ventanaDisponible({ ...d, actual: window.__SMS_APP__?.version }); return; }

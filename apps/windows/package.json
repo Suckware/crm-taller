@@ -1,7 +1,7 @@
 {
   "name": "crm-taller-windows",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.4.2",
   "scripts": {
     "iconos": "tauri icon src-tauri/instalador/executa.png",
     "build": "tauri build"
