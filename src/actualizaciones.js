@@ -48,7 +48,7 @@ function avisoWebNueva() {
 }
 
 function ventanaAlDia(textoVersion) {
-  modal('Buscar actualizaciones', `<div class="act-aldia"><span class="ok" aria-hidden="true">✓</span><h3>Todo al día</h3><p>Tienes la última versión: ${esc(textoVersion)}.</p></div>`, { cancelText: 'Cerrar' });
+  modal('Buscar actualizaciones', `<div class="act-aldia"><span class="ok" aria-hidden="true">✓</span><h3>Todo al día</h3><p>Tienes la última versión${textoVersion ? `: ${esc(textoVersion)}` : ''}.</p></div>`, { cancelText: 'Cerrar' });
 }
 
 function ventanaDisponible(d) {
@@ -85,7 +85,7 @@ function alAviso(d) {
     if (!manual) return;
     esperandoManual = false;
     // La app está al día: queda mirar si hay una publicación nueva del programa.
-    hayWebNueva().then((nueva) => (nueva ? avisoWebNueva() : ventanaAlDia(`App ${d.version} · programa del ${VERSION_WEB}`)));
+    hayWebNueva().then((nueva) => (nueva ? avisoWebNueva() : ventanaAlDia(`App ${d.version}`)));
   } else if (d.estado === 'instalando') {
     tarjeta(`<div class="fila">${icono('↻')}<div class="txt"><b>Instalando la versión ${v}…</b><span>La app se cerrará y volverá a abrirse sola.</span></div></div>`);
   } else if (d.estado === 'error') {
@@ -102,7 +102,7 @@ function alAviso(d) {
 export async function buscarActualizaciones() {
   if (appWindows()) { esperandoManual = true; pedirApp('buscar'); return; }
   if (await hayWebNueva()) avisoWebNueva();
-  else ventanaAlDia(`programa del ${VERSION_WEB}`);
+  else ventanaAlDia('');
 }
 
 // Tras actualizar la app de Windows, al volver a abrirla se avisa una vez.
